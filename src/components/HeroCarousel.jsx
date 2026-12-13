@@ -37,14 +37,14 @@ function Slide({ b, index, total, active, lang, t }) {
         <picture>
           {mobile && !forced && <source media="(max-width: 731px)" srcSet={mobile} />}
           <img className="slide-img" src={forced === 'mobile' && mobile ? mobile : desktop} alt={alt} width="1600" height="600" decoding="async" draggable={false}
-            loading={index === 0 ? 'eager' : 'lazy'} fetchPriority={index === 0 ? 'high' : 'auto'} onError={() => setBroken(true)} />
+            loading={index === 0 ? 'eager' : 'lazy'} fetchpriority={index === 0 ? 'high' : 'auto'} onError={() => setBroken(true)} />
         </picture>
       ) : <div className="slide-fallback" aria-hidden="true" />}
       <div className="slide-scrim" aria-hidden="true" />
       <div className="slide-text">
         <h2 className="slide-title">{title}</h2>
         {sub && <p className="slide-sub">{sub}</p>}
-        {link && label && <span className="btn btn-primary slide-cta">{label}</span>}
+        {link && label && <span className="btn btn-accent slide-cta">{label}</span>}
       </div>
     </>
   );

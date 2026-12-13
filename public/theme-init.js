@@ -1,8 +1,9 @@
 // Applies saved language/theme before first paint. Kept as an external file so the CSP can forbid inline scripts.
 try {
   var l = localStorage.getItem('stoph.lang') || 'ar';
-  var t = localStorage.getItem('stoph.theme') || 'dark';
+  var t = localStorage.getItem('stoph.theme') || 'light';
   document.documentElement.lang = l === 'fr' ? 'fr' : 'ar';
   document.documentElement.dir = l === 'fr' ? 'ltr' : 'rtl';
-  document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = t === 'dark' ? 'dark' : 'light';
+  var m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'dark' ? '#1F2780' : '#2D3AD8';
 } catch (e) { /* storage unavailable: defaults from index.html */ }

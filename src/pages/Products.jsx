@@ -41,50 +41,53 @@ export default function Products() {
   const submit = (e) => { e.preventDefault(); setParam('q', q.trim()); };
   const reset = () => { setQ(''); setParams({}, { replace: true }); };
 
+  const anyFilter = Boolean(slug || get('q') || get('min') || get('max') || get('sort'));
   return (
     <>
-      <h1>{t('products.title')}</h1>
-      <form className="filters products-filters" onSubmit={submit} role="search">
-        <div className="field">
-          <label htmlFor="cat">{t('products.category')}</label>
-          <select id="cat" value={slug} onChange={(e) => setParam('category', e.target.value)}>
-            <option value="">{t('common.all')}</option>
-            {cats.data?.map((c) => <option key={c.id} value={c.slug}>{loc(c, 'name')}</option>)}
-          </select>
+      <div className="page-head">
+        <h1>{slug && cats.data?.find((c) => c.slug === slug) ? loc(cats.data.find((c) => c.slug === slug), 'name') : t('products.title')}</h1>
+      </div>
+      <form className="pf" onSubmit={submit} role="search">
+        <div className="pf-cats" role="group" aria-label={t('products.filterBy')}>
+          <button type="button" className="chip" aria-pressed={!slug} onClick={() => setParam('category', '')}>{t('common.all')}</button>
+          {cats.data?.map((c) => <button key={c.id} type="button" className="chip" aria-pressed={slug === c.slug} onClick={() => setParam('category', c.slug)}>{loc(c, 'name')}</button>)}
         </div>
-        <div className="field">
-          <label htmlFor="sort">{t('products.sort')}</label>
-          <select id="sort" value={filters.sort} onChange={(e) => setParam('sort', e.target.value === 'new' ? '' : e.target.value)}>
-            <option value="new">{t('products.sort.new')}</option>
-            <option value="priceAsc">{t('products.sort.priceAsc')}</option>
-            <option value="priceDesc">{t('products.sort.priceDesc')}</option>
-          </select>
-        </div>
-        <details className="more-filters" open={wide || undefined} key={wide ? 'w' : 'n'}>
-          <summary>{t('products.moreFilters')}{(get('q') || get('min') || get('max')) ? ' •' : ''}</summary>
-          <div className="more-grid">
-            <div className="field grow">
-              <label htmlFor="q">{t('products.search')}</label>
-              <input id="q" type="search" value={q} onChange={(e) => setQ(e.target.value)} maxLength={60} />
-            </div>
-            <div className="field narrow"><label htmlFor="min">{t('products.minPrice')}</label>
-              <input id="min" type="number" min="0" inputMode="numeric" value={get('min')} onChange={(e) => setParam('min', e.target.value)} /></div>
-            <div className="field narrow"><label htmlFor="max">{t('products.maxPrice')}</label>
-              <input id="max" type="number" min="0" inputMode="numeric" value={get('max')} onChange={(e) => setParam('max', e.target.value)} /></div>
-            <button className="btn btn-primary" type="submit">{t('common.search')}</button>
-            <button className="btn btn-ghost" type="button" onClick={reset}>{t('products.reset')}</button>
+        <div className="pf-bar">
+          <div className="field pf-sort">
+            <label htmlFor="sort">{t('products.sort')}</label>
+            <select id="sort" value={filters.sort} onChange={(e) => setParam('sort', e.target.value === 'new' ? '' : e.target.value)}>
+              <option value="new">{t('products.sort.new')}</option>
+              <option value="priceAsc">{t('products.sort.priceAsc')}</option>
+              <option value="priceDesc">{t('products.sort.priceDesc')}</option>
+            </select>
           </div>
-        </details>
+          <details className="more-filters" open={wide || undefined} key={wide ? 'w' : 'n'}>
+            <summary>{t('products.moreFilters')}{(get('q') || get('min') || get('max')) ? ' •' : ''}</summary>
+            <div className="more-grid">
+              <div className="field grow">
+                <label htmlFor="q">{t('products.search')}</label>
+                <input id="q" type="search" value={q} onChange={(e) => setQ(e.target.value)} maxLength={60} />
+              </div>
+              <div className="field narrow"><label htmlFor="min">{t('products.minPrice')}</label>
+                <input id="min" type="number" min="0" inputMode="numeric" value={get('min')} onChange={(e) => setParam('min', e.target.value)} /></div>
+              <div className="field narrow"><label htmlFor="max">{t('products.maxPrice')}</label>
+                <input id="max" type="number" min="0" inputMode="numeric" value={get('max')} onChange={(e) => setParam('max', e.target.value)} /></div>
+              <button className="btn btn-primary" type="submit">{t('common.search')}</button>
+              <button className="btn btn-ghost" type="button" onClick={reset}>{t('products.reset')}</button>
+            </div>
+          </details>
+        </div>
       </form>
 
-      <Async state={catPending ? { loading: true, error: null, data: null } : list} empty={<>{t('products.empty')}</>} isEmpty={(d) => d.length === 0}>
+      <Async state={catPending ? { loading: true, error: null, data: null } : list} skeleton="grid" emptyKind="search" emptyTitle={t('products.emptyTitle')} empty={<p>{t('products.empty')}</p>}
+        emptyActions={anyFilter ? <button type="button" className="btn btn-primary" onClick={reset}>{t('products.reset')}</button> : null} isEmpty={(d) => d.length === 0}>
         {(d) => (
           <>
-            <p className="muted" aria-live="polite">{d.length + extra.items.length} {t('products.count')}</p>
+            <p className="result-count" aria-live="polite"><strong>{d.length + extra.items.length}</strong> {t('products.count')}</p>
             <div className="grid">{[...d, ...extra.items].map((p) => <ProductCard key={p.id} product={p} />)}</div>
-            {extra.error && <p className="bad" role="alert">{t(extra.error)}</p>}
+            {extra.error && <p className="bad center" role="alert">{t(extra.error)}</p>}
             {!extra.done && d.length >= PAGE_SIZE && (
-              <p className="center"><button className="btn" disabled={extra.busy} onClick={loadMore(d.length + extra.items.length)}>{extra.busy ? t('common.loading') : t('common.more')}</button></p>
+              <p className="center"><button className="btn btn-lg" disabled={extra.busy} onClick={loadMore(d.length + extra.items.length)}>{extra.busy ? t('common.loading') : t('common.more')}</button></p>
             )}
           </>
         )}

@@ -20,3 +20,30 @@ export const IconShield = I(<path d="M12 3 4.500 6v5.500c0 4.500 3.200 8 7.500 9
 export const IconPhone = I(<path d="M6.500 3.500h3l1.500 4-2 1.500a11 11 0 0 0 6 6l1.500-2 4 1.500v3a2 2 0 0 1-2 2C10.800 19.500 4.500 13.200 4.500 5.500a2 2 0 0 1 2-2Z" />);
 export const IconDots = I(<><circle cx="5.500" cy="12" r="1.300" /><circle cx="12" cy="12" r="1.300" /><circle cx="18.500" cy="12" r="1.300" /></>);
 export const IconChart = I(<path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />);
+
+// ---- redesign additions ----
+export const IconArrow = I(<path d="M5 12h14m-5-5 5 5-5 5" />);          // points to the inline-end; add className="i-dir" so RTL flips it
+export const IconArrowUp = I(<path d="M12 19V5m-6 6 6-6 6 6" />);
+export const IconCheck = I(<path d="m5 12.5 4.5 4.5L19 7.5" />);
+export const IconPlus = I(<path d="M12 5v14M5 12h14" />);
+export const IconMinus = I(<path d="M5 12h14" />);
+export const IconTrash = I(<><path d="M4 7h16M10 11v6M14 11v6" /><path d="M6 7l1 12.2a1.6 1.6 0 0 0 1.6 1.4h6.8a1.6 1.6 0 0 0 1.6-1.4L18 7M9 7V4.6A.6.6 0 0 1 9.600 4h4.800a.6.6 0 0 1 .6.6V7" /></>);
+export const IconZoom = I(<><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.200-4.200M11 8.500v5M8.500 11h5" /></>);
+export const IconBag = I(<><path d="M5 8h14l-1 12H6L5 8Z" /><path d="M9 8V6.500a3 3 0 0 1 6 0V8" /></>);
+export const IconAlert = I(<><circle cx="12" cy="12" r="9" /><path d="M12 7.500v5.500M12 16.300v.2" /></>);
+export const IconRefresh = I(<><path d="M20 11a8 8 0 0 0-14.500-3.500M4 5v3.500h3.500" /><path d="M4 13a8 8 0 0 0 14.500 3.500M20 19v-3.500h-3.500" /></>);
+export const IconSearchOff = I(<><circle cx="11" cy="11" r="7" /><path d="m20 20-3.500-3.500M8.500 8.500l5 5M13.500 8.500l-5 5" /></>);
+export const IconLock = I(<><rect x="5" y="10.500" width="14" height="9.500" rx="2" /><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500" /></>);
+export const IconCopy = I(<><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3" /></>);
+export const IconWhatsapp = I(<><path d="M4 20l1.200-4.100A8 8 0 1 1 8.300 19L4 20Z" /><path d="M9.200 8.800c.2 2.400 2.800 5 5.600 5.500l1-1.300-2.100-1-.8.700c-.8-.3-1.700-1.200-2-2l.7-.8-1-2.100-1.400 1Z" /></>);
+export const IconMail = I(<><rect x="3.500" y="5.500" width="17" height="13" rx="2" /><path d="m4 7.500 8 6 8-6" /></>);
+export const IconPin = I(<><path d="M12 21s6.500-5.500 6.500-11a6.500 6.500 0 0 0-13 0c0 5.500 6.500 11 6.500 11Z" /><circle cx="12" cy="10" r="2.300" /></>);
+
+// Eight-point star (khatim): the brand's geometric motif, drawn from two overlapping squares.
+export function Khatim({ size = 24, className = '', ...p }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true" focusable="false" className={className} {...p}>
+      <path d="M6 6h12v12H6Z" /><path d="M12 2.200 21.800 12 12 21.800 2.200 12Z" />
+    </svg>
+  );
+}

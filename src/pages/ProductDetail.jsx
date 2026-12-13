@@ -1,34 +1,135 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import { useAsync } from '../lib/hooks.js';
 import { getProductBySlug, listRelated } from '../services/catalog.js';
 import { Async, FavoriteButton, Price, ProductCard } from '../components/ui.jsx';
+import { IconBag, IconBox, IconCheck, IconChevron, IconClose, IconMinus, IconPhone, IconPlus, IconTruck, IconZoom } from '../components/Icons.jsx';
 import { imageUrl } from '../lib/supabase.js';
 import { usePageMeta } from '../lib/meta.js';
-import { MAX_QTY, productAvailability, unitPrice } from '../lib/shop.js';
+import { MAX_QTY, productAvailability, slideIndex, swipeDirection, unitPrice } from '../lib/shop.js';
 
 export default function ProductDetail() {
   const { slug } = useParams();
-  const { t, loc } = useSettings();
+  const { t } = useSettings();
   const state = useAsync(() => getProductBySlug(slug), [slug]);
-  return <Async state={state} empty={t('product.notFound')} isEmpty={(d) => !d}>{(p) => <Detail product={p} />}</Async>;
+  return (
+    <Async state={state} skeleton="detail" emptyKind="search" emptyTitle={t('product.notFoundTitle')} empty={<p>{t('product.notFound')}</p>}
+      emptyActions={<Link className="btn btn-primary" to="/products">{t('nav.shopAll')}</Link>} isEmpty={(d) => !d}>
+      {(p) => <Detail product={p} />}
+    </Async>
+  );
+}
+
+// ---- Gallery: large stage (swipe, arrows, keyboard), thumbnails, full-screen viewer --------------------------------------
+function Lightbox({ images, index, name, onIndex, onClose }) {
+  const { t, lang } = useSettings();
+  const rtl = lang === 'ar';
+  const n = images.length;
+  const closeRef = useRef(null);
+  const go = useCallback((d) => onIndex(slideIndex(index, n, d)), [index, n, onIndex]);
+  useEffect(() => {
+    const opener = document.activeElement;
+    closeRef.current?.focus();
+    document.body.classList.add('no-scroll');
+    return () => { document.body.classList.remove('no-scroll'); opener?.focus?.(); };
+  }, []);
+  useEffect(() => {
+    const k = (e) => {
+      if (e.key === 'Escape') onClose();
+      else if (e.key === 'ArrowRight') go(rtl ? -1 : 1);
+      else if (e.key === 'ArrowLeft') go(rtl ? 1 : -1);
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [go, onClose, rtl]);
+  return (
+    <div className="lightbox" role="dialog" aria-modal="true" aria-label={name}>
+      <button type="button" className="lb-backdrop" tabIndex={-1} aria-label={t('gallery.close')} onClick={onClose} />
+      <button ref={closeRef} type="button" className="lb-close" onClick={onClose} aria-label={t('gallery.close')}><IconClose /></button>
+      <img key={index} className="lb-img" src={imageUrl(images[index].path)} alt={images[index].alt || name} />
+      {n > 1 && (
+        <>
+          <button type="button" className="lb-nav lb-prev" onClick={() => go(-1)} aria-label={t('gallery.prev')}><IconChevron className="flip" /></button>
+          <button type="button" className="lb-nav lb-next" onClick={() => go(1)} aria-label={t('gallery.next')}><IconChevron /></button>
+          <p className="lb-count" aria-live="polite" dir="ltr">{index + 1} / {n}</p>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Gallery({ images, name }) {
+  const { t, lang } = useSettings();
+  const rtl = lang === 'ar';
+  const n = images.length;
+  const [i, setI] = useState(0);
+  const [zoom, setZoom] = useState(false);
+  const [broken, setBroken] = useState(false);
+  const start = useRef(null);
+  const dragged = useRef(false);
+  const go = (d) => { setBroken(false); setI((c) => slideIndex(c, n, d)); };
+  const pick = (k) => { setBroken(false); setI(k); };
+  if (n === 0) return <div className="gallery"><div className="img-ph img-main"><IconBag width={40} height={40} /><span>{t('product.noImage')}</span></div></div>;
+  const onPointerDown = (e) => { start.current = { x: e.clientX, y: e.clientY }; };
+  const onPointerUp = (e) => {
+    const s = start.current; start.current = null;
+    if (!s) return;
+    dragged.current = Math.abs(e.clientX - s.x) > 10;
+    const d = swipeDirection(e.clientX - s.x, e.clientY - s.y, rtl);
+    if (d) go(d);
+  };
+  const onKeyDown = (e) => {
+    if (n < 2) return;
+    if (e.key === 'ArrowRight') { go(rtl ? -1 : 1); e.preventDefault(); } else if (e.key === 'ArrowLeft') { go(rtl ? 1 : -1); e.preventDefault(); }
+  };
+  return (
+    <div className="gallery" role="group" aria-roledescription="carousel" aria-label={t('gallery.label')} onKeyDown={onKeyDown}>
+      <div className="g-stage">
+        <button type="button" className="g-open" onPointerDown={onPointerDown} onPointerUp={onPointerUp} aria-label={t('gallery.zoom')}
+          onClick={() => { if (dragged.current) { dragged.current = false; return; } setZoom(true); }}>
+          {broken
+            ? <span className="img-ph img-main"><IconBag width={40} height={40} /></span>
+            : <img key={i} className="img-main g-img" src={imageUrl(images[i].path)} alt={images[i].alt || name} width="800" height="800" decoding="async" fetchpriority={i === 0 ? 'high' : undefined} draggable={false} onError={() => setBroken(true)} />}
+          <span className="g-zoom" aria-hidden="true"><IconZoom width={20} height={20} /></span>
+        </button>
+        {n > 1 && (
+          <>
+            <button type="button" className="g-nav g-prev" onClick={() => go(-1)} aria-label={t('gallery.prev')}><IconChevron className="flip" /></button>
+            <button type="button" className="g-nav g-next" onClick={() => go(1)} aria-label={t('gallery.next')}><IconChevron /></button>
+            <p className="g-count" dir="ltr" aria-live="polite">{i + 1} / {n}</p>
+          </>
+        )}
+      </div>
+      {n > 1 && (
+        <ul className="thumbs">
+          {images.map((im, k) => (
+            <li key={im.path}><button type="button" className={k === i ? 'active' : ''} onClick={() => pick(k)} aria-label={`${t('gallery.show')} ${k + 1}`} aria-current={k === i ? 'true' : undefined}>
+              <img src={imageUrl(im.path)} alt="" loading="lazy" decoding="async" width="80" height="80" /></button></li>
+          ))}
+        </ul>
+      )}
+      {zoom && <Lightbox images={images} index={i} name={name} onIndex={pick} onClose={() => setZoom(false)} />}
+    </div>
+  );
 }
 
 function Detail({ product: p }) {
-  const { t, loc } = useSettings();
+  const { t, loc, money } = useSettings();
   const { add } = useCart();
   const { hasVariants, available } = productAvailability(p);
   const [variantId, setVariantId] = useState(null);
   const [qty, setQty] = useState(1);
-  const [img, setImg] = useState(0);
   const [added, setAdded] = useState(false);
-  useEffect(() => { setVariantId(null); setImg(0); setAdded(false); }, [p.id]);
+  const [flash, setFlash] = useState(false);
+  useEffect(() => { setVariantId(null); setAdded(false); setFlash(false); }, [p.id]);
+  useEffect(() => { if (!flash) return undefined; const id = setTimeout(() => setFlash(false), 1800); return () => clearTimeout(id); }, [flash]);
 
   const variant = p.product_variants.find((v) => v.id === variantId);
   const canAdd = available && (!hasVariants || (variant && variant.is_available));
   const images = p.product_images;
+  const saving = Math.max(0, Number(p.price) - unitPrice(p));
   usePageMeta({
     title: loc(p, 'name'), description: loc(p, 'description') || loc(p, 'name'), path: `/products/${p.slug}`,
     image: images[0] ? imageUrl(images[0].path) : null,
@@ -48,31 +149,21 @@ function Detail({ product: p }) {
       variant_ar: variant?.label_ar || null, variant_fr: variant?.label_fr || null,
       image: images[0]?.path || null,
     });
-    setAdded(true);
+    setAdded(true); setFlash(true);
   };
+  const clampQty = (v) => Math.max(1, Math.min(MAX_QTY, Math.floor(Number(v)) || 1));
 
   return (
     <>
     <article className="detail">
-      <div className="gallery">
-        {images.length > 0
-          ? <img className="img-main" src={imageUrl(images[img]?.path)} alt={images[img]?.alt || loc(p, 'name')} width="800" height="800" decoding="async" fetchpriority="high" />
-          : <div className="img-ph img-main">{t('product.noImage')}</div>}
-        {images.length > 1 && (
-          <ul className="thumbs">
-            {images.map((im, i) => (
-              <li key={im.path}><button className={i === img ? 'active' : ''} onClick={() => setImg(i)} aria-label={`${i + 1}`}>
-                <img src={imageUrl(im.path)} alt="" loading="lazy" decoding="async" width="80" height="80" /></button></li>
-            ))}
-          </ul>
-        )}
-      </div>
+      <Gallery key={p.id} images={images} name={loc(p, 'name')} />
       <div className="info">
-        <p className="muted"><Link to="/products">{t('nav.products')}</Link>{p.categories && <> / <Link to={`/products?category=${p.categories.slug}`}>{loc(p.categories, 'name')}</Link></>}</p>
-        <h1>{loc(p, 'name')}</h1>
-        <Price product={p} />
-        <p className={available ? 'ok' : 'bad'} role="status">{available ? t('product.available') : t('product.allUnavailable')}</p>
-        <p className="desc">{loc(p, 'description')}</p>
+        <p className="crumbs"><Link to="/products">{t('nav.products')}</Link>{p.categories && <><IconChevron className="i-dir crumb-sep" width={14} height={14} /><Link to={`/products?category=${p.categories.slug}`}>{loc(p.categories, 'name')}</Link></>}</p>
+        <h1 className="pd-title">{loc(p, 'name')}</h1>
+        <Price product={p} large />
+        {saving > 0 && <p className="saving">{t('product.youSave')} {money(saving)}</p>}
+        <p className={`avail ${available ? 'ok' : 'bad'}`} role="status"><span className="avail-dot" aria-hidden="true" />{available ? t('product.available') : t('product.allUnavailable')}</p>
+        {loc(p, 'description') && <p className="desc">{loc(p, 'description')}</p>}
 
         {hasVariants && (
           <fieldset className="variants">
@@ -88,13 +179,25 @@ function Detail({ product: p }) {
 
         <div className="buy" id="buy-box">
           <div className="field narrow"><label htmlFor="qty">{t('product.qty')}</label>
-            <input id="qty" type="number" min="1" max={MAX_QTY} value={qty}
-              onChange={(e) => setQty(Math.max(1, Math.min(MAX_QTY, Math.floor(Number(e.target.value)) || 1)))} /></div>
-          <button className="btn btn-primary" disabled={!canAdd} onClick={onAdd}>{t('product.add')}</button>
+            <div className="stepper stepper-input">
+              <button type="button" onClick={() => setQty(clampQty(qty - 1))} disabled={qty <= 1} aria-label={t('cart.decrease')}><IconMinus width={18} height={18} /></button>
+              <input id="qty" type="number" min="1" max={MAX_QTY} value={qty} inputMode="numeric" onChange={(e) => setQty(clampQty(e.target.value))} />
+              <button type="button" onClick={() => setQty(clampQty(qty + 1))} disabled={qty >= MAX_QTY} aria-label={t('cart.increase')}><IconPlus width={18} height={18} /></button>
+            </div>
+          </div>
+          <button className={`btn btn-primary btn-lg buy-btn${flash ? ' is-added' : ''}`} disabled={!canAdd} onClick={onAdd}>
+            {flash ? <><IconCheck width={20} height={20} className="pop-in" />{t('product.added')}</> : <><IconBag width={20} height={20} />{t('product.add')}</>}
+          </button>
           <FavoriteButton product={p} className="fav-inline" />
         </div>
         {available && hasVariants && !variant && <p className="hint">{t('product.pickVariant')}</p>}
-        {added && <p className="ok" role="status">{t('product.added')} — <Link to="/cart">{t('product.viewCart')}</Link></p>}
+        {added && <p className="added-note" role="status"><IconCheck width={18} height={18} />{t('product.added')} — <Link to="/cart">{t('product.viewCart')}</Link></p>}
+
+        <ul className="perks">
+          {[[IconBox, 'cod', 'codText'], [IconTruck, 'nation', 'nationText'], [IconPhone, 'confirm', 'confirmText']].map(([Icon, h, d]) => (
+            <li key={h}><span className="perk-ico"><Icon width={20} height={20} /></span><span><strong>{t(`home.${h}`)}</strong><small>{t(`home.${d}`)}</small></span></li>
+          ))}
+        </ul>
       </div>
     </article>
     <StickyBuy p={p} canAdd={canAdd} needVariant={hasVariants && !variant} onAdd={onAdd} />
@@ -110,7 +213,7 @@ function Related({ product }) {
   if (!state.data || state.data.length === 0) return null;
   return (
     <section aria-labelledby="h-related">
-      <h2 id="h-related">{t('product.related')}</h2>
+      <div className="row-head"><h2 id="h-related">{t('product.related')}</h2></div>
       <div className="grid">{state.data.map((x) => <ProductCard key={x.id} product={x} />)}</div>
     </section>
   );

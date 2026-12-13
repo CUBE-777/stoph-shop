@@ -5,6 +5,8 @@ import { useSettings } from '../context/SettingsContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import { imageUrl } from '../lib/supabase.js';
 import { MAX_QTY, lineKey, lineTotal } from '../lib/shop.js';
+import { StateView } from '../components/ui.jsx';
+import { IconArrow, IconBag, IconMinus, IconPlus, IconTrash } from '../components/Icons.jsx';
 
 export function CartLines({ editable = true }) {
   const { t, lang, money } = useSettings();
@@ -17,24 +19,24 @@ export function CartLines({ editable = true }) {
         const variant = it[`variant_${lang}`] || it.variant_ar;
         return (
           <li key={key} className={`line${it.unavailable ? ' line-off' : ''}`}>
-            {it.image ? <img src={imageUrl(it.image)} alt="" className="line-img" /> : <div className="img-ph line-img" />}
+            {it.image ? <img src={imageUrl(it.image)} alt="" className="line-img" loading="lazy" decoding="async" /> : <div className="img-ph line-img"><IconBag width={22} height={22} /></div>}
             <div className="line-body">
               <Link to={`/products/${it.slug}`}><strong>{name}</strong></Link>
-              {variant && <span className="muted"> — {variant}</span>}
-              <div>{money(it.price)}</div>
+              {variant && <span className="line-variant">{variant}</span>}
+              <span className="line-unit">{money(it.price)}</span>
               {it.unavailable && <p className="bad" role="alert">{t('cart.unavailableLine')}</p>}
             </div>
+            <strong className="line-total">{money(lineTotal(it.price, it.qty))}</strong>
             {editable ? (
               <div className="line-actions">
                 <div className="stepper" role="group" aria-label={`${t('product.qty')}: ${name}`}>
-                  <button type="button" onClick={() => update(key, it.qty - 1)} disabled={it.qty <= 1} aria-label={t('cart.decrease')}>−</button>
+                  <button type="button" onClick={() => update(key, it.qty - 1)} disabled={it.qty <= 1} aria-label={t('cart.decrease')}><IconMinus width={18} height={18} /></button>
                   <output aria-live="polite">{it.qty}</output>
-                  <button type="button" onClick={() => update(key, it.qty + 1)} disabled={it.qty >= MAX_QTY} aria-label={t('cart.increase')}>+</button>
+                  <button type="button" onClick={() => update(key, it.qty + 1)} disabled={it.qty >= MAX_QTY} aria-label={t('cart.increase')}><IconPlus width={18} height={18} /></button>
                 </div>
-                <button type="button" className="btn btn-ghost" onClick={() => remove(key)} aria-label={`${t('cart.remove')}: ${name}`}>{t('cart.remove')}</button>
+                <button type="button" className="btn btn-ghost btn-sm line-remove" onClick={() => remove(key)} aria-label={`${t('cart.remove')}: ${name}`}><IconTrash width={18} height={18} />{t('cart.remove')}</button>
               </div>
-            ) : <span>× {it.qty}</span>}
-            <strong className="line-total">{money(lineTotal(it.price, it.qty))}</strong>
+            ) : <span className="line-qty">× {it.qty}</span>}
           </li>
         );
       })}
@@ -48,25 +50,34 @@ export default function Cart() {
   const { items, subtotal, refresh, priceChanged, hasUnavailable, clear, count } = useCart();
   const [confirmClear, setConfirmClear] = useState(false);
   useEffect(() => { refresh().catch(() => {}); /* eslint-disable-next-line */ }, []);
-  if (items.length === 0) return <section className="state"><h1>{t('cart.title')}</h1><p>{t('cart.empty')}</p><Link className="btn btn-primary" to="/products">{t('home.cta')}</Link></section>;
+  if (items.length === 0) {
+    return (
+      <StateView kind="empty" title={t('cart.emptyTitle')} actions={<Link className="btn btn-primary btn-lg" to="/products">{t('home.cta')}<IconArrow className="i-dir" width={20} height={20} /></Link>}>
+        <p>{t('cart.emptyBody')}</p>
+      </StateView>
+    );
+  }
   return (
     <>
-      <div className="row"><h1>{t('cart.title')} <small className="muted">({count})</small></h1>
+      <div className="page-head row"><h1>{t('cart.title')} <small className="count-note">({count})</small></h1>
         {confirmClear ? (
-          <span className="row" role="alert">{t('cart.clearConfirm')}
-            <button type="button" className="btn" onClick={() => { clear(); setConfirmClear(false); }}>{t('cart.clearYes')}</button>
-            <button type="button" className="btn btn-ghost" onClick={() => setConfirmClear(false)}>{t('common.cancel')}</button></span>
-        ) : <button type="button" className="btn btn-ghost" onClick={() => setConfirmClear(true)}>{t('cart.clear')}</button>}
+          <span className="row confirm-inline" role="alert">{t('cart.clearConfirm')}
+            <button type="button" className="btn btn-sm" onClick={() => { clear(); setConfirmClear(false); }}>{t('cart.clearYes')}</button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmClear(false)}>{t('common.cancel')}</button></span>
+        ) : <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmClear(true)}>{t('cart.clear')}</button>}
       </div>
       {priceChanged && <p className="notice" role="status">{t('cart.priceChanged')}</p>}
-      <CartLines />
-      <div className="summary summary-sticky">
-        <p className="row"><span>{t('cart.subtotal')}</span><strong>{money(subtotal)}</strong></p>
-        <p className="muted">{t('cart.shippingNote')}</p>
-        {hasUnavailable && <p className="bad" role="alert">{t('cart.unavailableLine')}</p>}
-        {hasUnavailable
-          ? <button type="button" className="btn btn-primary btn-block" disabled>{t('cart.checkout')}</button>
-          : <Link className="btn btn-primary btn-block" to="/checkout">{t('cart.checkout')}</Link>}
+      <div className="cart-layout">
+        <CartLines />
+        <div className="summary summary-sticky">
+          <p className="row"><span>{t('cart.subtotal')}</span><strong className="summary-total">{money(subtotal)}</strong></p>
+          <p className="muted summary-note">{t('cart.shippingNote')}</p>
+          {hasUnavailable && <p className="bad" role="alert">{t('cart.unavailableLine')}</p>}
+          {hasUnavailable
+            ? <button type="button" className="btn btn-primary btn-lg btn-block" disabled>{t('cart.checkout')}</button>
+            : <Link className="btn btn-primary btn-lg btn-block" to="/checkout">{t('cart.checkout')}<IconArrow className="i-dir" width={20} height={20} /></Link>}
+          <p className="summary-cod"><span className="avail-dot" aria-hidden="true" />{t('checkout.payment')}</p>
+        </div>
       </div>
     </>
   );

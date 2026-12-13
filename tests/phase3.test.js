@@ -159,9 +159,9 @@ for (const theme of ['dark', 'light']) {
     assert.deepEqual(fails, []);
   });
 }
-test('contrast: primary button (dark text on brand gold) meets AA in both themes', () => {
+test('contrast: primary button (white on brand blue) meets AA in both themes', () => {
   for (const theme of ['dark', 'light']) {
     const t = tokens(theme);
-    assert.ok(ratio(t['on-red'], '#D6B878') >= 4.5, `${theme}: ${t['on-red']} on gold = ${ratio(t['on-red'], '#D6B878').toFixed(2)}`);
+    assert.ok(ratio(t['on-action'], t.action) >= 4.5, `${theme}: ${t['on-action']} on ${t.action} = ${ratio(t['on-action'], t.action).toFixed(2)}`);
   }
 });

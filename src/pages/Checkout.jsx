@@ -6,7 +6,8 @@ import { useAsync } from '../lib/hooks.js';
 import { getShippingRates, placeOrder, quoteOrder } from '../services/catalog.js';
 import { errorKey } from '../lib/supabase.js';
 import { checkoutSignature, clearCheckoutToken, getCheckoutToken, normalizeCoupon, normalizePhone, pickShippingFee, toLatinDigits, validateCheckout } from '../lib/shop.js';
-import { Field } from '../components/ui.jsx';
+import { Field, StateView } from '../components/ui.jsx';
+import { IconCheck, IconLock } from '../components/Icons.jsx';
 import { CartLines } from './Cart.jsx';
 import { usePageMeta } from '../lib/meta.js';
 
@@ -50,7 +51,7 @@ export default function Checkout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [itemsKey, form.city, form.phone, coupon]);
 
-  if (items.length === 0) return <section className="state"><h1>{t('checkout.title')}</h1><p>{t('checkout.empty')}</p><Link className="btn" to="/products">{t('home.cta')}</Link></section>;
+  if (items.length === 0) return <StateView kind="empty" title={t('checkout.emptyTitle')} actions={<Link className="btn btn-primary" to="/products">{t('home.cta')}</Link>}><p>{t('checkout.empty')}</p></StateView>;
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const fee = rates.data ? pickShippingFee(rates.data, form.city) : null;
@@ -84,9 +85,15 @@ export default function Checkout() {
 
   return (
     <>
-      <h1>{t('checkout.title')}</h1>
+      <ol className="steps" aria-label={t('checkout.stepsLabel')}>
+        <li className="done"><Link to="/cart"><span className="step-dot"><IconCheck width={14} height={14} /></span>{t('cart.title')}</Link></li>
+        <li aria-current="step"><span className="step-dot">2</span>{t('checkout.title')}</li>
+        <li><span className="step-dot">3</span>{t('success.title')}</li>
+      </ol>
+      <div className="page-head"><h1>{t('checkout.title')}</h1></div>
       <div className="checkout">
-        <form onSubmit={submit} noValidate aria-describedby={submitError ? 'submit-err' : undefined}>
+        <form className="checkout-form" onSubmit={submit} noValidate aria-describedby={submitError ? 'submit-err' : undefined}>
+          <h2 className="form-h">{t('checkout.yourDetails')}</h2>
           <Field label={t('checkout.name')} htmlFor="full_name" error={errors.full_name && t(`err.${errors.full_name}`)}>
             <input id="full_name" autoComplete="name" value={form.full_name} onChange={set('full_name')} maxLength={100} aria-invalid={!!errors.full_name} required />
           </Field>
@@ -105,9 +112,10 @@ export default function Checkout() {
           </Field>
           {Object.keys(errors).length > 0 && <p className="bad" role="alert">{t('checkout.fix')}</p>}
           {submitError && <p className="bad" id="submit-err" role="alert">{t(submitError)}</p>}
-          <button className="btn btn-primary btn-block" type="submit" disabled={busy || hasUnavailable}>
-            {busy ? t('checkout.submitting') : t('checkout.submit')}
+          <button className="btn btn-primary btn-lg btn-block" type="submit" disabled={busy || hasUnavailable}>
+            {busy ? <><span className="spinner spinner-sm" aria-hidden="true" />{t('checkout.submitting')}</> : <><IconLock width={18} height={18} />{t('checkout.submit')}</>}
           </button>
+          <p className="form-cod"><span className="avail-dot" aria-hidden="true" />{t('checkout.payment')}</p>
           {hasUnavailable && <p className="bad" role="alert">{t('cart.unavailableLine')} <Link to="/cart">{t('nav.cart')}</Link></p>}
         </form>
 
@@ -126,7 +134,6 @@ export default function Checkout() {
           {quote?.coupon_discount > 0 && <p className="row ok"><span>{t('checkout.couponDiscount')} ({quote.coupon_code})</span><strong>−{money(quote.coupon_discount)}</strong></p>}
           <p className="row"><span>{t('checkout.shipping')}</span><strong>{quote ? money(quote.shipping_fee) : fee == null ? t('checkout.shippingTbd') : money(fee)}</strong></p>
           <p className="row total"><span>{t('checkout.total')}</span><strong>{quoting ? '…' : quote ? money(quote.total) : money(fee == null ? subtotal : subtotal + fee)}</strong></p>
-          <p className="muted">{t('checkout.payment')}</p>
         </aside>
       </div>
     </>

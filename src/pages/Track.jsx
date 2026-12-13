@@ -34,16 +34,15 @@ export default function Track() {
   const fmt = (d) => new Date(d).toLocaleString(lang === 'ar' ? 'ar-MA-u-nu-latn' : 'fr-MA', { dateStyle: 'medium', timeStyle: 'short' });
   return (
     <article className="prose">
-      <h1>{t('track.title')}</h1>
-      <p className="muted">{t('track.intro')}</p>
-      <form onSubmit={submit} noValidate>
+      <div className="page-head"><h1>{t('track.title')}</h1><p className="muted">{t('track.intro')}</p></div>
+      <form className="track-form" onSubmit={submit} noValidate>
         <Field label={t('track.code')} htmlFor="tcode"><input id="tcode" dir="ltr" value={code} onChange={(e) => setCode(e.target.value)} maxLength={20} placeholder="SS-XXXXXXXXXX" autoComplete="off" required /></Field>
         <Field label={t('track.phone')} htmlFor="tphone" hint={t('checkout.phoneHint')}><input id="tphone" type="tel" dir="ltr" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={20} required /></Field>
-        <button className="btn btn-primary" disabled={state.busy}>{state.busy ? t('common.loading') : t('track.submit')}</button>
+        <button className="btn btn-primary btn-lg" disabled={state.busy}>{state.busy ? t('common.loading') : t('track.submit')}</button>
       </form>
 
-      {state.error && <p className="bad" role="alert">{t(state.error)}</p>}
-      {r && !r.found && <p className="bad" role="alert">{t('track.notFound')}</p>}
+      {state.error && <p className="notice notice-bad" role="alert">{t(state.error)}</p>}
+      {r && !r.found && <p className="notice notice-bad" role="alert">{t('track.notFound')}</p>}
       {r?.found && (
         <section className="track-result" aria-live="polite">
           <p>{t('track.status')}: <span className={`pill st-${r.status}`}>{t(`status.${r.status}`)}</span></p>

@@ -1,26 +1,41 @@
+import { useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { usePageMeta } from '../lib/meta.js';
+import { StateView } from '../components/ui.jsx';
+import { IconArrow, IconCheck, IconCopy, IconMail, IconPhone, IconWhatsapp } from '../components/Icons.jsx';
 
 export function OrderSuccess() {
   const { t, money } = useSettings();
   usePageMeta({ title: t('success.title'), noindex: true });
   const { state } = useLocation();
+  const [copied, setCopied] = useState(false);
   if (!state?.orderNumber) return <Navigate to="/" replace />;
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(state.trackingCode); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { /* clipboard unavailable: the code stays selectable */ }
+  };
   return (
-    <section className="state success" role="status">
+    <section className="success" role="status">
+      <span className="success-badge" aria-hidden="true"><IconCheck width={34} height={34} /></span>
       <h1>{t('success.title')}</h1>
-      <p>{t('success.number')}: <strong dir="ltr">#{state.orderNumber}</strong></p>
-      <p>{t('success.total')}: <strong>{money(state.total)}</strong></p>
+      <p className="success-thanks">{t('success.thanks')}</p>
+      <dl className="success-facts">
+        <div><dt>{t('success.number')}</dt><dd dir="ltr">#{state.orderNumber}</dd></div>
+        <div><dt>{t('success.total')}</dt><dd>{money(state.total)}</dd></div>
+      </dl>
       {state.trackingCode && (
-        <>
-          <p>{t('success.tracking')}: <strong dir="ltr" className="code">{state.trackingCode}</strong></p>
+        <div className="track-card">
+          <p className="track-label">{t('success.tracking')}</p>
+          <div className="track-code-row">
+            <strong dir="ltr" className="code">{state.trackingCode}</strong>
+            <button type="button" className="btn btn-sm" onClick={copy}>{copied ? <><IconCheck width={16} height={16} />{t('success.copied')}</> : <><IconCopy width={16} height={16} />{t('success.copy')}</>}</button>
+          </div>
           <p className="muted">{t('success.trackHint')}</p>
-          <p><Link to={`/track?code=${state.trackingCode}`}>{t('success.trackLink')}</Link></p>
-        </>
+          <Link className="more-link" to={`/track?code=${state.trackingCode}`}>{t('success.trackLink')}<IconArrow className="i-dir" width={18} height={18} /></Link>
+        </div>
       )}
-      <p>{t('success.next')}</p>
-      <Link className="btn btn-primary" to="/products">{t('success.continue')}</Link>
+      <p className="success-next"><IconPhone width={18} height={18} />{t('success.next')}</p>
+      <Link className="btn btn-primary btn-lg" to="/products">{t('success.continue')}</Link>
     </section>
   );
 }
@@ -30,10 +45,12 @@ export function Info() {
   usePageMeta({ title: t('info.title'), description: t('meta.delivery'), path: '/delivery' });
   return (
     <article className="prose">
-      <h1>{t('info.title')}</h1>
-      {['delivery', 'payment', 'confirm', 'returns'].map((k) => (
-        <section key={k}><h2>{t(`info.${k}H`)}</h2><p>{t(`info.${k}`)}</p></section>
-      ))}
+      <div className="page-head"><h1>{t('info.title')}</h1></div>
+      <div className="info-grid">
+        {['delivery', 'payment', 'confirm', 'returns'].map((k) => (
+          <section key={k} className="info-card"><h2>{t(`info.${k}H`)}</h2><p>{t(`info.${k}`)}</p></section>
+        ))}
+      </div>
     </article>
   );
 }
@@ -47,13 +64,13 @@ export function Contact() {
   const waDigits = (wa || '').replace(/[^\d]/g, '');
   return (
     <article className="prose">
-      <h1>{t('contact.title')}</h1>
-      {!phone && !wa && !email && <p className="state">{t('contact.none')}</p>}
-      <dl className="contact">
-        {phone && <><dt>{t('contact.phone')}</dt><dd><a dir="ltr" href={`tel:${phone.replace(/\s/g, '')}`}>{phone}</a></dd></>}
-        {waDigits && <><dt>{t('contact.whatsapp')}</dt><dd><a dir="ltr" href={`https://wa.me/${waDigits}`} target="_blank" rel="noopener noreferrer">{wa}</a></dd></>}
-        {email && <><dt>{t('contact.email')}</dt><dd><a dir="ltr" href={`mailto:${email}`}>{email}</a></dd></>}
-      </dl>
+      <div className="page-head"><h1>{t('contact.title')}</h1></div>
+      {!phone && !wa && !email && <StateView kind="empty" title={t('contact.title')}><p>{t('contact.none')}</p></StateView>}
+      <ul className="contact-cards">
+        {phone && <li><a href={`tel:${phone.replace(/\s/g, '')}`}><span className="perk-ico"><IconPhone width={22} height={22} /></span><span><small>{t('contact.phone')}</small><strong dir="ltr">{phone}</strong></span></a></li>}
+        {waDigits && <li><a href={`https://wa.me/${waDigits}`} target="_blank" rel="noopener noreferrer"><span className="perk-ico"><IconWhatsapp width={22} height={22} /></span><span><small>{t('contact.whatsapp')}</small><strong dir="ltr">{wa}</strong></span></a></li>}
+        {email && <li><a href={`mailto:${email}`}><span className="perk-ico"><IconMail width={22} height={22} /></span><span><small>{t('contact.email')}</small><strong dir="ltr">{email}</strong></span></a></li>}
+      </ul>
     </article>
   );
 }
@@ -61,5 +78,9 @@ export function Contact() {
 export function NotFound() {
   const { t } = useSettings();
   usePageMeta({ title: t('notfound.title'), noindex: true });
-  return <section className="state"><h1>{t('notfound.title')}</h1><Link className="btn" to="/">{t('notfound.home')}</Link></section>;
+  return (
+    <StateView kind="search" title={t('notfound.title')} actions={<Link className="btn btn-primary" to="/">{t('notfound.home')}</Link>}>
+      <p>{t('notfound.body')}</p>
+    </StateView>
+  );
 }
