@@ -47,3 +47,13 @@ export function Khatim({ size = 24, className = '', ...p }) {
     </svg>
   );
 }
+
+// ---- admin icons ----
+export const IconUsers = I(<><circle cx="9" cy="8" r="3.200" /><path d="M3.500 19a5.500 5.500 0 0 1 11 0M16 5.200a3.200 3.200 0 0 1 0 5.600M18 14.200a5.500 5.500 0 0 1 2.500 4.800" /></>);
+export const IconTag = I(<><path d="M4 12.500V5a1 1 0 0 1 1-1h7.500l7.300 7.300a1.500 1.500 0 0 1 0 2.100l-5.400 5.400a1.500 1.500 0 0 1-2.100 0L4 12.500Z" /><circle cx="8.500" cy="8.500" r="1.200" /></>);
+export const IconImage = I(<><rect x="3.500" y="4.500" width="17" height="15" rx="2.500" /><circle cx="9" cy="10" r="1.800" /><path d="m4 17 5-4.500 4 3.500 3-2.500 4 3.500" /></>);
+export const IconSliders = I(<><path d="M4 7h9m4 0h3M4 17h3m4 0h9M4 12h3m4 0h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /><circle cx="9" cy="12" r="0.100" /></>);
+export const IconList = I(<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />);
+export const IconReturn = I(<><path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></>);
+export const IconLogout = I(<><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" /><path d="m10 16-4-4 4-4M6 12h10" /></>);
+export const IconExternal = I(<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />);

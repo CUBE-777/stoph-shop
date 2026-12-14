@@ -8,7 +8,7 @@ import { MfaChallenge, MfaEnroll, Security } from './Mfa.jsx';
 import { Returns } from './Returns.jsx';
 import { Banners } from './Banners.jsx';
 import { Logo } from '../components/ui.jsx';
-import { IconBox, IconChart, IconClose, IconDots, IconGrid, IconHome } from '../components/Icons.jsx';
+import { IconBag, IconBox, IconChart, IconClose, IconDots, IconExternal, IconGlobe, IconGrid, IconHome, IconImage, IconList, IconLock, IconMoon, IconReturn, IconShield, IconSliders, IconSun, IconTag, IconTruck, IconUsers, IconLogout } from '../components/Icons.jsx';
 import { usePageMeta } from '../lib/meta.js';
 import { AdminContext } from './context.js';
 import { Categories, Dashboard, Login, OrderDetail, Orders, Settings, Shipping } from './Pages.jsx';
@@ -18,6 +18,49 @@ import { Coupons, Reports } from './Commerce.jsx';
 import { Audit, Staff } from './Staff.jsx';
 
 const SEEN_KEY = 'stoph.admin.seen';
+
+const NAV_ICONS = { '': IconHome, orders: IconBox, returns: IconReturn, customers: IconUsers, coupons: IconTag, products: IconBag, categories: IconGrid, banners: IconImage, reports: IconChart, shipping: IconTruck, staff: IconShield, audit: IconList, security: IconLock, settings: IconSliders };
+const NAV_GROUPS = [[null, ['']], ['admin.grp.sales', ['orders', 'returns', 'customers', 'coupons']], ['admin.grp.catalog', ['products', 'categories', 'banners']], ['admin.grp.business', ['reports', 'shipping']], ['admin.grp.system', ['staff', 'audit', 'security', 'settings']]];
+
+function Sidebar({ nav, newCount }) {
+  const { t } = useSettings();
+  return (
+    <aside className="a-side">
+      <Link to="/admin" className="a-brand" aria-label={t('admin.title')}><Logo /><span className="a-tag">{t('admin.title')}</span></Link>
+      <nav className="a-nav" aria-label="Admin">
+        {NAV_GROUPS.map(([label, keys]) => {
+          const items = nav.filter((n) => keys.includes(n[0]));
+          if (items.length === 0) return null;
+          return (
+            <div className="a-group" key={label || 'main'}>
+              {label && <p className="a-grp-h">{t(label)}</p>}
+              <ul>
+                {items.map(([to, text, , end]) => {
+                  const Ico = NAV_ICONS[to] || IconGrid;
+                  return <li key={to}><NavLink to={`/admin/${to}`} end={end}><Ico width={20} height={20} /><span>{text}</span>{to === 'orders' && newCount > 0 && <span className="count">{newCount > 99 ? '99+' : newCount}</span>}</NavLink></li>;
+                })}
+              </ul>
+            </div>
+          );
+        })}
+      </nav>
+    </aside>
+  );
+}
+
+function TopBar({ onSignOut }) {
+  const { t, lang, setLang, theme, setTheme } = useSettings();
+  return (
+    <header className="a-top" aria-label={t('admin.top.label')}>
+      <Link to="/admin" className="a-brand a-brand-m"><Logo /></Link>
+      <span className="a-spacer" />
+      <Link className="btn btn-ghost btn-sm a-store" to="/"><IconExternal width={18} height={18} /><span>{t('admin.nav.store')}</span></Link>
+      <button type="button" className="icon-btn" onClick={() => setLang(lang === 'ar' ? 'fr' : 'ar')} lang={lang === 'ar' ? 'fr' : 'ar'} aria-label={t('nav.langFull')}><IconGlobe /><span className="icon-txt">{t('nav.lang')}</span></button>
+      <button type="button" className="icon-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={t('nav.theme')}>{theme === 'dark' ? <IconSun /> : <IconMoon />}</button>
+      <button type="button" className="btn btn-sm a-signout" onClick={onSignOut}><IconLogout width={18} height={18} /><span>{t('admin.signout')}</span></button>
+    </header>
+  );
+}
 
 // Polls every 30s (only while the tab is visible) for orders created since the admin last acknowledged them.
 function useNewOrders(enabled) {
@@ -195,16 +238,11 @@ export default function AdminApp() {
   return (
     <AdminContext.Provider value={ctx}>
       <div className="admin">
-        <header className="site-header"><div className="container bar">
-          <Link to="/admin" className="brand"><Logo /> <small className="muted">{t('admin.title')}</small></Link>
-          <nav className="nav open admin-nav only-wide-nav" aria-label="Admin">
-            {nav.map(([to, label, , end]) => <NavLink key={to} to={`/admin/${to}`} end={end}>{label}</NavLink>)}
-            <Link to="/">{t('admin.nav.store')}</Link>
-          </nav>
-          <button className="btn btn-ghost" onClick={signOut}>{t('admin.signout')}</button>
-        </div></header>
+        <Sidebar nav={nav} newCount={orders.feed?.count || 0} />
+        <div className="a-main">
+          <TopBar onSignOut={signOut} />
         {can('orders.view') && <NewOrdersBanner feed={orders.feed} dismiss={orders.dismiss} />}
-        <main className="container main">
+        <main className="a-content" id="admin-main">
           <Routes>
             <Route index element={can('orders.view') ? <Dashboard /> : <Navigate to="settings" replace />} />
             {nav.some((n) => n[0] === 'products') && <>
@@ -227,6 +265,7 @@ export default function AdminApp() {
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Routes>
         </main>
+        </div>
         <AdminBottomNav nav={nav} newCount={orders.feed?.count || 0} onSignOut={signOut} />
       </div>
     </AdminContext.Provider>

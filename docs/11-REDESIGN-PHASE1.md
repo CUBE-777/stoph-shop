@@ -13,3 +13,9 @@
 - New strings: `src/i18n/redesign.js` (both languages, merged last; covered by the key-parity tests).
 
 **Unchanged:** routes, Supabase calls, cart/favorites/coupon/shipping/order logic, admin screens, SQL, migrations, dependencies.
+
+## Phase 1.1 — fixes and admin redesign
+- **Category pages:** opening a category directly could crash `Products` (it read `.length` of data that had not loaded yet) and leave a blank screen. Fixed; an `ErrorBoundary` now wraps the app and each page so a bug shows a message with reload/home buttons instead of a blank page.
+- **Arabic menu:** the mobile drawer never opened in RTL (CSS specificity). Fixed.
+- **Sticky gallery / order summary** used a fixed offset and slid under the header; they now follow the live header height (`--sticky-top`).
+- **Admin:** new app shell — sidebar with grouped navigation and icons on desktop, top bar with language/theme/store link/sign-out, bottom navigation on phones; card-style tables, stat cards, forms, tinted status pills, centred sign-in card. All scoped under `.admin` / `.login` in `src/styles.css`.

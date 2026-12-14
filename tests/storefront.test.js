@@ -220,3 +220,13 @@ test('translations: new storefront/admin keys exist in both languages (also cove
     assert.ok(dictionary.ar[k] && dictionary.fr[k], k);
   }
 });
+
+test('regressions: category page never reads null data, RTL drawer can open, render errors never blank the app', () => {
+  const products = read('src/pages/Products.jsx');
+  assert.match(products, /list\.data == null/); assert.match(products, /!d \|\| d\.length === 0/);
+  const css = read('src/styles.css');
+  assert.match(css, /html\[dir='rtl'\] \.drawer:not\(\.open\)/);          // a plain `html[dir] .drawer` rule outranks `.drawer.open` and keeps the Arabic menu shut
+  assert.doesNotMatch(css, /html\[dir='rtl'\] \.drawer \{/);
+  assert.match(read('src/main.jsx'), /<ErrorBoundary>/); assert.match(read('src/components/Layout.jsx'), /<ErrorBoundary resetKey/);
+  assert.match(css, /inset-block-start: var\(--sticky-top/);               // sticky gallery / summary sit below the live header height
+});

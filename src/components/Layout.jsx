@@ -8,6 +8,7 @@ import { listCategories } from '../services/catalog.js';
 import { Logo, StateView, useBump } from './ui.jsx';
 import { IconArrowUp, IconBox, IconCart, IconClose, IconGlobe, IconGrid, IconHeart, IconHome, IconMail, IconMenu, IconMoon, IconPhone, IconSearch, IconSun, IconWhatsapp } from './Icons.jsx';
 import { isConfigured } from '../lib/supabase.js';
+import ErrorBoundary from './ErrorBoundary.jsx';
 
 function SearchForm({ id, onDone }) {
   const { t } = useSettings();
@@ -125,6 +126,15 @@ export default function Layout() {
     return () => window.removeEventListener('scroll', on);
   }, []);
   const reveal = () => setHidden(false);
+  // Sticky page elements (gallery, order summary) sit just below the header while it is visible and near the top when it slides away.
+  useEffect(() => {
+    const el = topRef.current; if (!el) return undefined;
+    const apply = () => document.documentElement.style.setProperty('--sticky-top', `${(hidden && !open ? 0 : el.offsetHeight) + 16}px`);
+    apply();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(apply) : null; ro?.observe(el);
+    window.addEventListener('resize', apply);
+    return () => { ro?.disconnect(); window.removeEventListener('resize', apply); };
+  }, [hidden, open]);
 
   const close = () => setOpen(false);
   const hideBottom = pathname === '/cart' || pathname === '/checkout';
@@ -197,7 +207,7 @@ export default function Layout() {
       <main id="main" ref={mainRef} tabIndex={-1} className="container main">
         {!isConfigured ? (
           <StateView kind="error" title={t('setup.title')}><p>{t('setup.body')}</p></StateView>
-        ) : <Outlet />}
+        ) : <ErrorBoundary resetKey={pathname + search}><Outlet /></ErrorBoundary>}
       </main>
       <Footer cats={cats.data} />
       {!hideBottom && (

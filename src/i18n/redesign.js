@@ -1,6 +1,7 @@
 // Phase 1 redesign strings (merged last). Every key exists in BOTH languages (checked by tests).
 export const redesign = {
   ar: {
+    'admin.grp.sales': 'المبيعات', 'admin.grp.catalog': 'الكتالوج', 'admin.grp.business': 'الأعمال', 'admin.grp.system': 'النظام', 'admin.top.label': 'شريط الإدارة',
     'nav.shopAll': 'كل المنتجات', 'nav.categories': 'التصنيفات', 'nav.utility': 'روابط المتجر',
     'footer.top': 'العودة للأعلى', 'footer.contactUs': 'تواصل معنا',
     'products.emptyTitle': 'لا توجد نتائج', 'products.shown': 'يظهر', 'products.filterBy': 'التصنيف',
@@ -17,6 +18,7 @@ export const redesign = {
     'track.emptyHint': 'أدخل رمز التتبع ورقم هاتفك لمعرفة مكان طلبك.',
   },
   fr: {
+    'admin.grp.sales': 'Ventes', 'admin.grp.catalog': 'Catalogue', 'admin.grp.business': 'Activité', 'admin.grp.system': 'Système', 'admin.top.label': 'Barre d’administration',
     'nav.shopAll': 'Tous les produits', 'nav.categories': 'Catégories', 'nav.utility': 'Liens de la boutique',
     'footer.top': 'Haut de page', 'footer.contactUs': 'Nous contacter',
     'products.emptyTitle': 'Aucun résultat', 'products.shown': 'Affichés', 'products.filterBy': 'Catégorie',

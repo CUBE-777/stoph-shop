@@ -79,8 +79,8 @@ export default function Products() {
         </div>
       </form>
 
-      <Async state={catPending ? { loading: true, error: null, data: null } : list} skeleton="grid" emptyKind="search" emptyTitle={t('products.emptyTitle')} empty={<p>{t('products.empty')}</p>}
-        emptyActions={anyFilter ? <button type="button" className="btn btn-primary" onClick={reset}>{t('products.reset')}</button> : null} isEmpty={(d) => d.length === 0}>
+      <Async state={(catPending || list.data == null) && !list.error ? { loading: true, error: null, data: null } : list} skeleton="grid" emptyKind="search" emptyTitle={t('products.emptyTitle')} empty={<p>{t('products.empty')}</p>}
+        emptyActions={anyFilter ? <button type="button" className="btn btn-primary" onClick={reset}>{t('products.reset')}</button> : null} isEmpty={(d) => !d || d.length === 0}>
         {(d) => (
           <>
             <p className="result-count" aria-live="polite"><strong>{d.length + extra.items.length}</strong> {t('products.count')}</p>

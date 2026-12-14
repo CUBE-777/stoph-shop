@@ -2,6 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { SettingsProvider } from './context/SettingsContext.jsx';
 import { CartProvider } from './context/CartContext.jsx';
 import { FavoritesProvider } from './context/FavoritesContext.jsx';
@@ -13,7 +14,7 @@ createRoot(document.getElementById('root')).render(
       <SettingsProvider>
         <CartProvider>
           <FavoritesProvider>
-            <App />
+            <ErrorBoundary><App /></ErrorBoundary>
           </FavoritesProvider>
         </CartProvider>
       </SettingsProvider>
