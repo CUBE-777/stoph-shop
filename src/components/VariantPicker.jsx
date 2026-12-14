@@ -1,5 +1,5 @@
 import { useSettings } from '../context/SettingsContext.jsx';
-import { colorName, optionAvailability, selectOption } from '../lib/variants.js';
+import { colorName, optionAvailability, selectOption, visibleSizes } from '../lib/variants.js';
 import { isLightColor } from '../lib/color.js';
 
 // Radio-group keyboard behaviour: arrows move to the next enabled option and select it (direction follows RTL).
@@ -25,6 +25,7 @@ export default function VariantPicker({ variants, opts, sel, onChange, missing =
   const av = optionAvailability(variants, opts, sel);
   const pick = (dim, key) => onChange(selectOption(variants, opts, sel, dim, key));
   const chosenColor = opts.colors.find((c) => c.key === sel.color);
+  const sizes = visibleSizes(variants, opts, sel);   // only the sizes that exist in the chosen colour
   // roving tabindex: the selected option, otherwise the first enabled one
   const firstOn = (list) => list.findIndex(Boolean);
 
@@ -56,18 +57,22 @@ export default function VariantPicker({ variants, opts, sel, onChange, missing =
 
       {opts.sizes.length > 0 && (
         <fieldset data-dim="size" className={`opt-group${shake && missing.includes('size') ? ' shake' : ''}`}>
-          <legend>{t('product.size')}{sel.size && <>: <strong className="opt-chosen">{opts.sizes.find((s) => s.key === sel.size)?.value}</strong></>}</legend>
-          <div className="opt-row" role="radiogroup" aria-label={t('product.size')} onKeyDown={(e) => onArrows(e, rtl)}>
-            {opts.sizes.map((s, i) => {
-              const on = s.key === sel.size;
-              const tab = on || (sel.size == null && i === firstOn(av.sizes));
-              return (
-                <button key={s.key} type="button" role="radio" aria-checked={on} disabled={!av.sizes[i]} tabIndex={tab ? 0 : -1}
-                  aria-label={`${s.value}${av.sizes[i] ? '' : ` — ${t('product.unavailable')}`}`}
-                  className={`size-btn${on ? ' active' : ''}${av.sizes[i] ? '' : ' off'}`} onClick={() => pick('size', s.key)}>{s.value}</button>
-              );
-            })}
-          </div>
+          <legend>{t('product.size')}{sel.size && <>: <strong className="opt-chosen">{sizes.find((s) => s.key === sel.size)?.value}</strong></>}</legend>
+          {opts.colors.length > 0 && sel.color == null
+            ? <p className="hint opt-wait">{t('product.pickColorForSizes')}</p>
+            : (
+              <div className="opt-row" role="radiogroup" aria-label={t('product.size')} onKeyDown={(e) => onArrows(e, rtl)}>
+                {sizes.map((s, i) => {
+                  const on = s.key === sel.size;
+                  const tab = on || (sel.size == null && i === firstOn(sizes.map((x) => x.available)));
+                  return (
+                    <button key={s.key} type="button" role="radio" aria-checked={on} disabled={!s.available} tabIndex={tab ? 0 : -1}
+                      aria-label={`${s.value}${s.available ? '' : ` — ${t('product.unavailable')}`}`}
+                      className={`size-btn${on ? ' active' : ''}${s.available ? '' : ' off'}`} onClick={() => pick('size', s.key)}>{s.value}</button>
+                  );
+                })}
+              </div>
+            )}
         </fieldset>
       )}
     </div>

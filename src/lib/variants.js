@@ -28,10 +28,44 @@ export function buildOptions(variants) {
 
 export const emptySelection = () => ({ color: null, size: null });
 
-// A dimension with a single choice is selected for the shopper (nothing to decide).
-export function initialSelection(opts) {
+// URL form of a colour key: '#14213d' -> '14213d' (no '#', which would start a URL fragment).
+export const colorParam = (key) => String(key ?? '').replace(/^#/, '');
+
+// Sizes that exist in one colour, in the order the merchant entered them: [{ key, value, available }].
+// With colours but none chosen yet there is nothing to list (the shopper picks the colour first).
+export function visibleSizes(variants, opts, sel) {
+  if (!opts || !opts.sizes.length) return [];
+  if (opts.colors.length && sel.color == null) return [];
+  const out = [];
+  for (const v of variants || []) {
+    if (sel.color != null && optKey(v.color) !== sel.color) continue;
+    const k = optKey(v.size);
+    if (!k) continue;
+    const found = out.find((x) => x.key === k);
+    if (found) found.available = found.available || !!v.is_available;
+    else out.push({ key: k, value: norm(v.size), available: !!v.is_available });
+  }
+  return out;
+}
+
+// What is selected when the page opens. `want` carries values from the URL (?color=14213d&size=m).
+// The first colour that still has stock is pre-selected (like the big stores) so the photos and sizes are visible at once;
+// a colour with a single size selects that size too.
+export function initialSelection(opts, variants = [], want = {}) {
   if (!opts) return emptySelection();
-  return { color: opts.colors.length === 1 ? opts.colors[0].key : null, size: opts.sizes.length === 1 ? opts.sizes[0].key : null };
+  const sel = emptySelection();
+  const wanted = want.color ? opts.colors.find((c) => colorParam(c.key) === String(want.color).toLowerCase().replace(/^#/, '')) : null;
+  if (wanted) sel.color = wanted.key;
+  else if (opts.colors.length === 1) sel.color = opts.colors[0].key;
+  else if (opts.colors.length > 1 && want.preselect !== false) {
+    const first = opts.colors.find((c) => variants.some((v) => v.is_available && optKey(v.color) === c.key));
+    sel.color = first ? first.key : null;
+  }
+  const vis = visibleSizes(variants, opts, sel);
+  const ws = want.size ? vis.find((x) => x.key === String(want.size).toLowerCase() && x.available) : null;
+  if (ws) sel.size = ws.key;
+  else if (vis.length === 1 && vis[0].available) sel.size = vis[0].key;
+  return sel;
 }
 
 const matches = (v, sel) => (sel.color == null || optKey(v.color) === sel.color) && (sel.size == null || optKey(v.size) === sel.size);
@@ -56,13 +90,26 @@ export function optionAvailability(variants, opts, sel) {
 }
 
 // Choosing a colour may invalidate the chosen size (not made in that colour / sold out): then the size is cleared, never silently swapped.
+// A colour that comes in exactly one size selects it.
 export function selectOption(variants, opts, sel, dim, key) {
   const next = { ...sel, [dim]: key };
-  if (dim === 'color' && next.size != null) {
-    const ok = (variants || []).some((v) => v.is_available && optKey(v.color) === key && optKey(v.size) === next.size);
-    if (!ok && opts.sizes.length > 1) next.size = null;
+  if (dim === 'color') {
+    const vis = visibleSizes(variants, opts, next);
+    const keep = next.size != null && vis.some((x) => x.key === next.size && x.available);
+    if (!keep) next.size = vis.length === 1 && vis[0].available ? vis[0].key : null;
   }
   return next;
+}
+
+// Photos shown for a colour: its own first, then the general ones (no colour set). A colour without photos shows the general ones,
+// or every photo when there are none. No colour chosen -> every photo.
+export function imagesForColor(images, colorKey) {
+  const all = images || [];
+  if (colorKey == null) return all;
+  const own = all.filter((i) => optKey(i.color) === colorKey);
+  const general = all.filter((i) => !optKey(i.color));
+  if (own.length) return [...own, ...general];
+  return general.length ? general : all;
 }
 
 // What is still missing before "add to cart" can work: [] | ['color'] | ['size'] | ['color', 'size']

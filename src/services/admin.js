@@ -78,13 +78,13 @@ export async function saveProduct({ product, variants, removedVariantIds, images
     await supabase.from('product_images').delete().in('id', removedImages.map((r) => r.id)).then(ok);
   }
   for (const [i, im] of images.entries()) {
-    if (im.id) { await supabase.from('product_images').update({ sort_order: i }).eq('id', im.id).then(ok); continue; }
+    if (im.id) { await supabase.from('product_images').update({ sort_order: i, color: im.color || null }).eq('id', im.id).then(ok); continue; }
     const file = await prepareImage(im.file);   // max 1600px WebP; original kept if conversion fails or is larger
     const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[file.type];
     const path = `${id}/${crypto.randomUUID()}.${ext}`;
     const up = await supabase.storage.from(BUCKET).upload(path, file, { contentType: file.type, cacheControl: '31536000' });
     if (up.error) throw up.error;
-    await supabase.from('product_images').insert({ product_id: id, path, alt: row.name_fr, sort_order: i }).then(ok);
+    await supabase.from('product_images').insert({ product_id: id, path, alt: row.name_fr, sort_order: i, color: im.color || null }).then(ok);
   }
   return id;
 }

@@ -7,6 +7,7 @@ import { imageUrl } from '../lib/supabase.js';
 import { MAX_QTY, lineKey, lineTotal } from '../lib/shop.js';
 import { StateView } from '../components/ui.jsx';
 import { IconArrow, IconBag, IconMinus, IconPlus, IconTrash } from '../components/Icons.jsx';
+import FitImage from '../components/FitImage.jsx';
 
 export function CartLines({ editable = true }) {
   const { t, lang, money } = useSettings();
@@ -19,7 +20,7 @@ export function CartLines({ editable = true }) {
         const variant = it[`variant_${lang}`] || it.variant_ar;
         return (
           <li key={key} className={`line${it.unavailable ? ' line-off' : ''}`}>
-            {it.image ? <img src={imageUrl(it.image)} alt="" className="line-img" loading="lazy" decoding="async" /> : <div className="img-ph line-img"><IconBag width={22} height={22} /></div>}
+            {it.image ? <FitImage src={imageUrl(it.image)} className="line-img" blur={8} lazy /> : <div className="img-ph line-img"><IconBag width={22} height={22} /></div>}
             <div className="line-body">
               <Link to={`/products/${it.slug}`}><strong>{name}</strong></Link>
               {variant && <span className="line-variant">{variant}</span>}

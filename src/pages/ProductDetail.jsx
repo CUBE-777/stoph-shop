@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import { useAsync } from '../lib/hooks.js';
 import { getProductBySlug, listRelated } from '../services/catalog.js';
 import { Async, FavoriteButton, Price, ProductCard } from '../components/ui.jsx';
 import VariantPicker from '../components/VariantPicker.jsx';
+import FitImage from '../components/FitImage.jsx';
 import { IconBag, IconBox, IconCheck, IconChevron, IconClose, IconMinus, IconPhone, IconPlus, IconTruck, IconZoom } from '../components/Icons.jsx';
 import { imageUrl } from '../lib/supabase.js';
 import { usePageMeta } from '../lib/meta.js';
 import { MAX_QTY, productAvailability, slideIndex, swipeDirection, unitPrice } from '../lib/shop.js';
-import { buildOptions, initialSelection, missingChoices, resolveVariant } from '../lib/variants.js';
+import { buildOptions, colorParam, imagesForColor, initialSelection, missingChoices, resolveVariant } from '../lib/variants.js';
 
 export default function ProductDetail() {
   const { slug } = useParams();
@@ -93,7 +94,7 @@ function Gallery({ images, name }) {
           onClick={() => { if (dragged.current) { dragged.current = false; return; } setZoom(true); }}>
           {broken
             ? <span className="img-ph img-main"><IconBag width={40} height={40} /></span>
-            : <img key={i} className="img-main g-img" src={imageUrl(images[i].path)} alt={images[i].alt || name} width="800" height="800" decoding="async" fetchpriority={i === 0 ? 'high' : undefined} draggable={false} onError={() => setBroken(true)} />}
+            : <FitImage key={images[i].path} className="img-main g-img" blur={26} src={imageUrl(images[i].path)} alt={images[i].alt || name} priority={i === 0} draggable={false} onError={() => setBroken(true)} />}
           <span className="g-zoom" aria-hidden="true"><IconZoom width={20} height={20} /></span>
         </button>
         {n > 1 && (
@@ -108,7 +109,7 @@ function Gallery({ images, name }) {
         <ul className="thumbs">
           {images.map((im, k) => (
             <li key={im.path}><button type="button" className={k === i ? 'active' : ''} onClick={() => pick(k)} aria-label={`${t('gallery.show')} ${k + 1}`} aria-current={k === i ? 'true' : undefined}>
-              <img src={imageUrl(im.path)} alt="" loading="lazy" decoding="async" width="80" height="80" /></button></li>
+              <FitImage src={imageUrl(im.path)} blur={6} lazy /></button></li>
           ))}
         </ul>
       )}
@@ -123,13 +124,22 @@ function Detail({ product: p }) {
   const { hasVariants, available } = productAvailability(p);
   const opts = useMemo(() => buildOptions(p.product_variants), [p.product_variants]);   // colour × size model, or null = classic list
   const [variantId, setVariantId] = useState(null);
-  const [sel, setSel] = useState(() => initialSelection(opts));
+  const [params, setParams] = useSearchParams();
+  const [sel, setSel] = useState(() => initialSelection(opts, p.product_variants, { color: params.get('color'), size: params.get('size') }));
   const [tried, setTried] = useState(false);      // shopper pressed "add" without a complete choice
   const [shake, setShake] = useState(false);
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
   const [flash, setFlash] = useState(false);
-  useEffect(() => { setVariantId(null); setSel(initialSelection(opts)); setTried(false); setAdded(false); setFlash(false); }, [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setVariantId(null); setSel(initialSelection(opts, p.product_variants, { color: params.get('color'), size: params.get('size') })); setTried(false); setAdded(false); setFlash(false); }, [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the chosen colour / size live in the URL (?color=14213d&size=m): the page can be shared or reloaded as it is
+  useEffect(() => {
+    if (!opts) return;
+    const next = new URLSearchParams(params);
+    if (sel.color) next.set('color', colorParam(sel.color)); else next.delete('color');
+    if (sel.size) next.set('size', sel.size); else next.delete('size');
+    if (next.toString() !== params.toString()) setParams(next, { replace: true });
+  }, [sel]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!shake) return undefined; const id = setTimeout(() => setShake(false), 600); return () => clearTimeout(id); }, [shake]);
   useEffect(() => { if (!flash) return undefined; const id = setTimeout(() => setFlash(false), 1800); return () => clearTimeout(id); }, [flash]);
 
@@ -138,14 +148,20 @@ function Detail({ product: p }) {
   const needVariant = hasVariants && !variant;
   const canAdd = available && (!hasVariants || (variant && variant.is_available));
   const comboOff = !!opts && missing.length === 0 && !canAdd && available;   // complete choice that does not exist / is sold out
-  const images = p.product_images;
+  const allImages = p.product_images;
+  const images = useMemo(() => imagesForColor(allImages, opts ? sel.color : null), [allImages, opts, sel.color]);   // the chosen colour's photos
+  useEffect(() => {   // warm the cache with the first photo of every colour so switching colour is instant
+    if (!opts) return undefined;
+    const t = setTimeout(() => opts.colors.slice(0, 8).forEach((c) => { const f = imagesForColor(allImages, c.key)[0]; if (f) new Image().src = imageUrl(f.path); }), 600);
+    return () => clearTimeout(t);
+  }, [opts, allImages]);
   const saving = Math.max(0, Number(p.price) - unitPrice(p));
   usePageMeta({
     title: loc(p, 'name'), description: loc(p, 'description') || loc(p, 'name'), path: `/products/${p.slug}`,
-    image: images[0] ? imageUrl(images[0].path) : null,
+    image: allImages[0] ? imageUrl(allImages[0].path) : null,
     jsonLd: {
       '@context': 'https://schema.org', '@type': 'Product', name: loc(p, 'name'), description: loc(p, 'description') || undefined,
-      image: images.map((im) => imageUrl(im.path)), sku: p.slug,
+      image: allImages.map((im) => imageUrl(im.path)), sku: p.slug,
       offers: { '@type': 'Offer', priceCurrency: 'MAD', price: String(unitPrice(p)), url: `${window.location.origin}/products/${p.slug}`,
         availability: available ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock' },
     },
@@ -174,7 +190,7 @@ function Detail({ product: p }) {
   return (
     <>
     <article className="detail">
-      <Gallery key={p.id} images={images} name={loc(p, 'name')} />
+      <Gallery key={`${p.id}:${opts ? sel.color || '' : ''}`} images={images} name={loc(p, 'name')} />
       <div className="info">
         <p className="crumbs"><Link to="/products">{t('nav.products')}</Link>{p.categories && <><IconChevron className="i-dir crumb-sep" width={14} height={14} /><Link to={`/products?category=${p.categories.slug}`}>{loc(p.categories, 'name')}</Link></>}</p>
         <h1 className="pd-title">{loc(p, 'name')}</h1>

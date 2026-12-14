@@ -5,7 +5,10 @@ import { useAsync } from '../lib/hooks.js';
 import { Async, Field } from '../components/ui.jsx';
 import { IconPipette } from '../components/Icons.jsx';
 import ColorPickerDialog from './ColorPicker.jsx';
-import { cssColor } from '../lib/color.js';
+import ColorsEditor from './ColorsEditor.jsx';
+import { cssColor, nearestColorName } from '../lib/color.js';
+import { optKey } from '../lib/variants.js';
+import { addColorGroup, autoLabels, canGroup, groupVariants, matrixProblem, removedIds, setGroupColor } from '../lib/variantGroups.js';
 import { errorKey, imageUrl } from '../lib/supabase.js';
 import { productAvailability } from '../lib/shop.js';
 import { useAdmin } from './context.js';
@@ -65,7 +68,7 @@ export function ProductForm() {
 }
 
 function FormBody({ initial }) {
-  const { t, loc } = useSettings();
+  const { t, loc, lang } = useSettings();
   const navigate = useNavigate();
   const cats = useAsync(adminCategories, []);
   const [p, setP] = useState(initial ? { ...EMPTY, ...initial, sale_price: initial.sale_price ?? '', sale_starts_at: toLocal(initial.sale_starts_at), sale_ends_at: toLocal(initial.sale_ends_at) } : EMPTY);
@@ -75,7 +78,8 @@ function FormBody({ initial }) {
   const [removedImages, setRemovedImages] = useState([]);
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [picker, setPicker] = useState(null);   // index of the variant whose colour is being picked from a photo
+  const [picker, setPicker] = useState(null);   // { kind: 'row' | 'group' | 'new', index?, key? }: what the eyedropper is filling
+  const [grouped] = useState(() => canGroup(initial?.product_variants || []));   // colours → sizes → photos editor, unless the product has capacity-only rows
   useEffect(() => () => images.forEach((i) => i.preview && URL.revokeObjectURL(i.preview)), []); // eslint-disable-line
 
   const set = (k) => (e) => setP({ ...p, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
@@ -84,44 +88,71 @@ function FormBody({ initial }) {
   const move = (i, d) => { const n = [...images]; const j = i + d; if (j < 0 || j >= n.length) return; [n[i], n[j]] = [n[j], n[i]]; setImages(n); };
   const delImg = (i) => { const im = images[i]; if (im.id) setRemovedImages([...removedImages, im]); if (im.preview) URL.revokeObjectURL(im.preview); setImages(images.filter((_, j) => j !== i)); };
 
-  // Eyedropper result: store the hex; fill empty labels with the colour name (+ size) so the merchant types less.
+  // Eyedropper result. Legacy row: store the hex and fill EMPTY labels with the colour name (+ size).
+  // Colour group: rename the group (its photos follow). New colour: add a group that starts with the previous colour's sizes.
   const applyColor = ({ hex, name }) => {
+    const k = picker;
+    setPicker(null);
+    if (k.kind === 'group') { renameColor(k.key, hex); return; }
+    if (k.kind === 'new') {
+      const next = addColorGroup(variants, hex);
+      if (next === variants) setMsg({ type: 'bad', text: t('admin.cv.dupColor') }); else { setMsg(null); changeVariants(next); }
+      return;
+    }
     setVariants(variants.map((x, j) => {
-      if (j !== picker) return x;
+      if (j !== k.index) return x;
       const size = (x.size || '').trim();
       const lab = (n) => (size ? `${n} / ${size}` : n);
       return { ...x, color: hex, label_ar: x.label_ar.trim() ? x.label_ar : lab(name.ar), label_fr: x.label_fr.trim() ? x.label_fr : lab(name.fr) };
     }));
-    setPicker(null);
   };
 
-  const onFiles = (e) => {
+  const addFiles = (list, color = null) => {   // `color` = colour key the new photos belong to (null = general)
     const next = [];
     let bad = false;
-    for (const f of e.target.files) {
+    for (const f of list) {
       if (!ALLOWED_IMAGES.includes(f.type) || f.size > MAX_IMAGE_BYTES) { bad = true; continue; }
-      next.push({ file: f, preview: URL.createObjectURL(f) });
+      next.push({ file: f, preview: URL.createObjectURL(f), color });
     }
     setMsg(bad ? { type: 'bad', text: t('admin.f.imgBad') } : null);
     setImages([...images, ...next]);
-    e.target.value = '';
   };
+  const onFiles = (e) => { addFiles(e.target.files); e.target.value = ''; };
+  const setImgColor = (i, color) => setImages(images.map((x, j) => (j === i ? { ...x, color: color || null } : x)));
 
-  const valid = () => {
+  // grouped editor: variants change as a whole; ids that disappeared are deleted in the database on save
+  const changeVariants = (next) => { setRemovedVariantIds([...removedVariantIds, ...removedIds(variants, next)]); setVariants(next); };
+  const renameColor = (oldKey, hex) => {   // the colour value changed: its photos follow it
+    changeVariants(setGroupColor(variants, oldKey, hex));
+    setImages(images.map((im) => (optKey(im.color) === oldKey ? { ...im, color: optKey(hex) } : im)));
+  };
+  const dialog = (() => {
+    if (!picker) return null;
+    const own = (im) => picker.kind === 'group' && optKey(im.color) === picker.key;
+    const list = [...images.filter(own), ...images.filter((im) => !own(im))];
+    const initialColor = picker.kind === 'row' ? variants[picker.index]?.color : picker.kind === 'group' ? groupVariants(variants).find((g) => g.key === picker.key)?.color : '';
+    return { images: list.map((im) => ({ key: im.id || im.preview, src: im.preview || imageUrl(im.path) })), initial: initialColor || '' };
+  })();
+  const colorChoices = grouped ? groupVariants(variants).filter((g) => g.key !== '').map((g) => ({ key: g.key, name: `${g.color.startsWith('#') ? nearestColorName(g.color)?.[lang === 'fr' ? 'fr' : 'ar'] : g.color} (${g.color})` })) : [];
+
+  const valid = (vs) => {
     const price = Number(p.price);
     const sale = p.sale_price === '' ? null : Number(p.sale_price);
     return p.name_ar.trim() && p.name_fr.trim() && p.price !== '' && price >= 0 && (sale == null || (sale >= 0 && sale < price))
       && !(p.sale_starts_at && p.sale_ends_at && new Date(p.sale_ends_at) <= new Date(p.sale_starts_at))
-      && variants.every((v) => v.label_ar.trim() && v.label_fr.trim());
+      && vs.every((v) => v.label_ar.trim() && v.label_fr.trim());
   };
 
   const submit = async (e) => {
     e.preventDefault();
     if (busy) return;
-    if (!valid()) { setMsg({ type: 'bad', text: t('admin.f.invalid') }); return; }
+    const vs = grouped ? autoLabels(variants) : variants;   // grouped editor: labels are generated ("كحلي / L")
+    const problem = grouped ? matrixProblem(vs) : null;
+    if (problem) { setMsg({ type: 'bad', text: t(problem) }); return; }
+    if (!valid(vs)) { setMsg({ type: 'bad', text: t('admin.f.invalid') }); return; }
     setBusy(true); setMsg(null);
     try {
-      await saveProduct({ product: p, variants, removedVariantIds, images, removedImages });
+      await saveProduct({ product: p, variants: vs, removedVariantIds, images, removedImages });
       navigate('/admin/products');
     } catch (err) { setMsg({ type: 'bad', text: t(errorKey(err)) }); }
     finally { setBusy(false); }
@@ -153,6 +184,14 @@ function FormBody({ initial }) {
         <small className="hint">{t('admin.f.variantsNote')}</small>
       </div>
 
+      {grouped ? (
+        <fieldset>
+          <legend>{t('admin.cv.legend')}</legend>
+          <p className="hint">{t('admin.cv.help')}</p>
+          <ColorsEditor variants={variants} images={images} onVariants={changeVariants} onImages={setImages} onAddFiles={addFiles} onRemoveImage={delImg}
+            onRename={renameColor} onPickColor={(key) => setPicker({ kind: 'group', key })} onNewColor={() => setPicker({ kind: 'new' })} />
+        </fieldset>
+      ) : (
       <fieldset>
         <legend>{t('admin.variants')}</legend>
         {variants.map((v, i) => (
@@ -160,7 +199,7 @@ function FormBody({ initial }) {
             <input aria-label={t('admin.v.labelAr')} placeholder={t('admin.v.labelAr')} dir="rtl" value={v.label_ar} onChange={(e) => setV(i, 'label_ar', e.target.value)} />
             <input aria-label={t('admin.v.labelFr')} placeholder={t('admin.v.labelFr')} dir="ltr" value={v.label_fr} onChange={(e) => setV(i, 'label_fr', e.target.value)} />
             <div className="color-cell">
-              <button type="button" className="cp-swatch" style={{ '--sw': cssColor(v.color) || 'transparent' }} onClick={() => setPicker(i)} title={t('admin.cp.open')} aria-label={t('admin.cp.open')}><IconPipette width={16} height={16} /></button>
+              <button type="button" className="cp-swatch" style={{ '--sw': cssColor(v.color) || 'transparent' }} onClick={() => setPicker({ kind: 'row', index: i })} title={t('admin.cp.open')} aria-label={t('admin.cp.open')}><IconPipette width={16} height={16} /></button>
               <input aria-label={t('admin.v.color')} placeholder={t('admin.v.color')} dir="ltr" value={v.color || ''} onChange={(e) => setV(i, 'color', e.target.value)} />
             </div>
             <input aria-label={t('admin.v.size')} placeholder={t('admin.v.size')} value={v.size || ''} onChange={(e) => setV(i, 'size', e.target.value)} />
@@ -171,6 +210,7 @@ function FormBody({ initial }) {
         ))}
         <button type="button" className="btn" onClick={() => setVariants([...variants, { ...EMPTY_VARIANT }])}>{t('admin.variants.add')}</button>
       </fieldset>
+      )}
 
       <fieldset>
         <legend>{t('admin.images')}</legend>
@@ -179,6 +219,12 @@ function FormBody({ initial }) {
           {images.map((im, i) => (
             <li key={im.id || im.preview}>
               <img src={im.preview || imageUrl(im.path)} alt="" />
+              {colorChoices.length > 0 && (
+                <select className="img-color" aria-label={t('admin.cv.imgColor')} value={optKey(im.color)} onChange={(e) => setImgColor(i, e.target.value)}>
+                  <option value="">{t('admin.cv.allColors')}</option>
+                  {colorChoices.map((c) => <option key={c.key} value={c.key}>{c.name}</option>)}
+                </select>
+              )}
               <div>
                 <button type="button" className="btn btn-ghost" onClick={() => move(i, -1)} disabled={i === 0}>{t('admin.images.up')}</button>
                 <button type="button" className="btn btn-ghost" onClick={() => move(i, 1)} disabled={i === images.length - 1}>{t('admin.images.down')}</button>
@@ -190,9 +236,7 @@ function FormBody({ initial }) {
         <Field label={t('admin.images.upload')} htmlFor="files"><input id="files" type="file" accept={ALLOWED_IMAGES.join(',')} multiple onChange={onFiles} /></Field>
       </fieldset>
 
-      {picker != null && variants[picker] && (
-        <ColorPickerDialog images={images.map((im) => ({ key: im.id || im.preview, src: im.preview || imageUrl(im.path) }))} initial={variants[picker].color} onApply={applyColor} onClose={() => setPicker(null)} />
-      )}
+      {dialog && <ColorPickerDialog images={dialog.images} initial={dialog.initial} onApply={applyColor} onClose={() => setPicker(null)} />}
 
       {msg && <p className={msg.type === 'bad' ? 'bad' : 'ok'} role="alert">{msg.text}</p>}
       <div className="row">

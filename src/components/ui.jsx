@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useFavorites } from '../context/FavoritesContext.jsx';
 import { IconAlert, IconBag, IconHeart, IconRefresh, IconSearchOff } from './Icons.jsx';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { errorKey, imageUrl } from '../lib/supabase.js';
 import { discountPercent, isOnSale, productAvailability, unitPrice } from '../lib/shop.js';
+import { colorName, colorParam, imagesForColor, optKey } from '../lib/variants.js';
+import { cssColor, isLightColor } from '../lib/color.js';
+import FitImage from './FitImage.jsx';
 
 // ---- Brand ---------------------------------------------------------------------------------------------------------
 // "S." mark (blue squircle, white S, saffron dot) + monoline "stoph" wordmark. Both are inline SVG: no image download,
@@ -116,12 +119,13 @@ export function Field({ label, error, hint, children, htmlFor }) {
 }
 
 // ---- Product ------------------------------------------------------------------------------------------------------
-export function ProductImage({ product, size = 'card' }) {
+export function ProductImage({ product, size = 'card', image }) {
   const { t, loc } = useSettings();
   const [broken, setBroken] = useState(false);
-  const img = product.product_images?.[0];
+  const img = image || product.product_images?.[0];
+  useEffect(() => { setBroken(false); }, [img?.path]);
   if (!img || broken) return <div className={`img-ph img-${size}`}><IconBag width={28} height={28} /><span>{t('product.noImage')}</span></div>;
-  return <img className={`img-${size}`} src={imageUrl(img.path)} alt={img.alt || loc(product, 'name')} loading="lazy" decoding="async" width="400" height="400" onError={() => setBroken(true)} />;
+  return <FitImage className={`img-${size}`} src={imageUrl(img.path)} alt={img.alt || loc(product, 'name')} lazy onError={() => setBroken(true)} />;
 }
 
 export function Price({ product, large = false }) {
@@ -150,26 +154,53 @@ export function FavoriteButton({ product, className = '' }) {
   );
 }
 
+const MAX_DOTS = 4;
 export function ProductCard({ product }) {
-  const { loc, t } = useSettings();
+  const { loc, t, lang } = useSettings();
   const { available } = productAvailability(product);
   const second = product.product_images?.[1];
   const [secondBroken, setSecondBroken] = useState(false);
+  const [hoverColor, setHoverColor] = useState(null);
+  const dots = useMemo(() => cardColors(product), [product]);
+  // hovering / focusing a colour dot shows that colour's photo; the link opens the product with that colour selected
+  const shown = hoverColor ? imagesForColor(product.product_images, hoverColor)[0] : null;
+  const to = (key) => `/products/${product.slug}${key ? `?color=${colorParam(key)}` : ''}`;
   return (
     <article className={`card${available ? '' : ' card-off'}`}>
       <div className="card-media">
-        <Link to={`/products/${product.slug}`} className="card-link" tabIndex={-1} aria-hidden="true">
-          <ProductImage product={product} />
-          {second && !secondBroken && <img className="img-card img-alt" src={imageUrl(second.path)} alt="" loading="lazy" decoding="async" width="400" height="400" onError={() => setSecondBroken(true)} />}
+        <Link to={to(hoverColor)} className="card-link" tabIndex={-1} aria-hidden="true">
+          <ProductImage product={product} image={shown || undefined} />
+          {!shown && second && !secondBroken && <FitImage className="img-card img-alt" src={imageUrl(second.path)} lazy onError={() => setSecondBroken(true)} />}
         </Link>
         {!available && <span className="badge badge-off">{t('product.unavailable')}</span>}
         {available && isOnSale(product) && <span className="badge badge-corner">−{discountPercent(product)}%</span>}
         <FavoriteButton product={product} />
       </div>
       <Link to={`/products/${product.slug}`} className="card-link card-body"><h3 className="card-title">{loc(product, 'name')}</h3></Link>
+      {dots.length > 1 && (
+        <ul className="card-dots" aria-label={t('product.color')} onMouseLeave={() => setHoverColor(null)}>
+          {dots.slice(0, MAX_DOTS).map((c) => (
+            <li key={c.key}><Link to={to(c.key)} className={`dot${isLightColor(c.css) ? ' light' : ''}`} style={{ '--sw': c.css }} aria-label={colorName(c, lang)} title={colorName(c, lang)}
+              onMouseEnter={() => setHoverColor(c.key)} onFocus={() => setHoverColor(c.key)} onBlur={() => setHoverColor(null)} /></li>
+          ))}
+          {dots.length > MAX_DOTS && <li className="dots-more" aria-hidden="true">+{dots.length - MAX_DOTS}</li>}
+        </ul>
+      )}
       <Price product={product} />
     </article>
   );
+}
+
+// Colours of a product that can be painted (hex / plain CSS names) and still have stock: [{ key, value, css }]
+function cardColors(product) {
+  const out = [];
+  for (const v of product.product_variants || []) {
+    const css = cssColor(v.color);
+    const key = optKey(v.color);
+    if (!css || !v.is_available || out.some((c) => c.key === key)) continue;
+    out.push({ key, value: String(v.color).trim(), css });
+  }
+  return out;
 }
 
 // Small hook shared by header badges: true for ~600 ms after the value goes UP (cart / favourites feedback).
