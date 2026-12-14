@@ -3,6 +3,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { useAsync } from '../lib/hooks.js';
 import { Async, Field } from '../components/ui.jsx';
+import { IconPipette } from '../components/Icons.jsx';
+import ColorPickerDialog from './ColorPicker.jsx';
+import { cssColor } from '../lib/color.js';
 import { errorKey, imageUrl } from '../lib/supabase.js';
 import { productAvailability } from '../lib/shop.js';
 import { useAdmin } from './context.js';
@@ -72,6 +75,7 @@ function FormBody({ initial }) {
   const [removedImages, setRemovedImages] = useState([]);
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [picker, setPicker] = useState(null);   // index of the variant whose colour is being picked from a photo
   useEffect(() => () => images.forEach((i) => i.preview && URL.revokeObjectURL(i.preview)), []); // eslint-disable-line
 
   const set = (k) => (e) => setP({ ...p, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
@@ -79,6 +83,17 @@ function FormBody({ initial }) {
   const delV = (i) => { if (variants[i].id) setRemovedVariantIds([...removedVariantIds, variants[i].id]); setVariants(variants.filter((_, j) => j !== i)); };
   const move = (i, d) => { const n = [...images]; const j = i + d; if (j < 0 || j >= n.length) return; [n[i], n[j]] = [n[j], n[i]]; setImages(n); };
   const delImg = (i) => { const im = images[i]; if (im.id) setRemovedImages([...removedImages, im]); if (im.preview) URL.revokeObjectURL(im.preview); setImages(images.filter((_, j) => j !== i)); };
+
+  // Eyedropper result: store the hex; fill empty labels with the colour name (+ size) so the merchant types less.
+  const applyColor = ({ hex, name }) => {
+    setVariants(variants.map((x, j) => {
+      if (j !== picker) return x;
+      const size = (x.size || '').trim();
+      const lab = (n) => (size ? `${n} / ${size}` : n);
+      return { ...x, color: hex, label_ar: x.label_ar.trim() ? x.label_ar : lab(name.ar), label_fr: x.label_fr.trim() ? x.label_fr : lab(name.fr) };
+    }));
+    setPicker(null);
+  };
 
   const onFiles = (e) => {
     const next = [];
@@ -144,7 +159,10 @@ function FormBody({ initial }) {
           <div className="variant-row" key={v.id || `n${i}`}>
             <input aria-label={t('admin.v.labelAr')} placeholder={t('admin.v.labelAr')} dir="rtl" value={v.label_ar} onChange={(e) => setV(i, 'label_ar', e.target.value)} />
             <input aria-label={t('admin.v.labelFr')} placeholder={t('admin.v.labelFr')} dir="ltr" value={v.label_fr} onChange={(e) => setV(i, 'label_fr', e.target.value)} />
-            <input aria-label={t('admin.v.color')} placeholder={t('admin.v.color')} value={v.color || ''} onChange={(e) => setV(i, 'color', e.target.value)} />
+            <div className="color-cell">
+              <button type="button" className="cp-swatch" style={{ '--sw': cssColor(v.color) || 'transparent' }} onClick={() => setPicker(i)} title={t('admin.cp.open')} aria-label={t('admin.cp.open')}><IconPipette width={16} height={16} /></button>
+              <input aria-label={t('admin.v.color')} placeholder={t('admin.v.color')} dir="ltr" value={v.color || ''} onChange={(e) => setV(i, 'color', e.target.value)} />
+            </div>
             <input aria-label={t('admin.v.size')} placeholder={t('admin.v.size')} value={v.size || ''} onChange={(e) => setV(i, 'size', e.target.value)} />
             <input aria-label={t('admin.v.capacity')} placeholder={t('admin.v.capacity')} value={v.capacity || ''} onChange={(e) => setV(i, 'capacity', e.target.value)} />
             <label className="inline"><input type="checkbox" checked={v.is_available} onChange={(e) => setV(i, 'is_available', e.target.checked)} /> {t('admin.v.available')}</label>
@@ -171,6 +189,10 @@ function FormBody({ initial }) {
         </ul>
         <Field label={t('admin.images.upload')} htmlFor="files"><input id="files" type="file" accept={ALLOWED_IMAGES.join(',')} multiple onChange={onFiles} /></Field>
       </fieldset>
+
+      {picker != null && variants[picker] && (
+        <ColorPickerDialog images={images.map((im) => ({ key: im.id || im.preview, src: im.preview || imageUrl(im.path) }))} initial={variants[picker].color} onApply={applyColor} onClose={() => setPicker(null)} />
+      )}
 
       {msg && <p className={msg.type === 'bad' ? 'bad' : 'ok'} role="alert">{msg.text}</p>}
       <div className="row">

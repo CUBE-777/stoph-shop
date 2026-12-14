@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import { useAsync } from '../lib/hooks.js';
 import { getProductBySlug, listRelated } from '../services/catalog.js';
 import { Async, FavoriteButton, Price, ProductCard } from '../components/ui.jsx';
+import VariantPicker from '../components/VariantPicker.jsx';
 import { IconBag, IconBox, IconCheck, IconChevron, IconClose, IconMinus, IconPhone, IconPlus, IconTruck, IconZoom } from '../components/Icons.jsx';
 import { imageUrl } from '../lib/supabase.js';
 import { usePageMeta } from '../lib/meta.js';
 import { MAX_QTY, productAvailability, slideIndex, swipeDirection, unitPrice } from '../lib/shop.js';
+import { buildOptions, initialSelection, missingChoices, resolveVariant } from '../lib/variants.js';
 
 export default function ProductDetail() {
   const { slug } = useParams();
@@ -119,15 +121,23 @@ function Detail({ product: p }) {
   const { t, loc, money } = useSettings();
   const { add } = useCart();
   const { hasVariants, available } = productAvailability(p);
+  const opts = useMemo(() => buildOptions(p.product_variants), [p.product_variants]);   // colour × size model, or null = classic list
   const [variantId, setVariantId] = useState(null);
+  const [sel, setSel] = useState(() => initialSelection(opts));
+  const [tried, setTried] = useState(false);      // shopper pressed "add" without a complete choice
+  const [shake, setShake] = useState(false);
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
   const [flash, setFlash] = useState(false);
-  useEffect(() => { setVariantId(null); setAdded(false); setFlash(false); }, [p.id]);
+  useEffect(() => { setVariantId(null); setSel(initialSelection(opts)); setTried(false); setAdded(false); setFlash(false); }, [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!shake) return undefined; const id = setTimeout(() => setShake(false), 600); return () => clearTimeout(id); }, [shake]);
   useEffect(() => { if (!flash) return undefined; const id = setTimeout(() => setFlash(false), 1800); return () => clearTimeout(id); }, [flash]);
 
-  const variant = p.product_variants.find((v) => v.id === variantId);
+  const variant = opts ? resolveVariant(p.product_variants, opts, sel) : p.product_variants.find((v) => v.id === variantId);
+  const missing = missingChoices(opts, sel);
+  const needVariant = hasVariants && !variant;
   const canAdd = available && (!hasVariants || (variant && variant.is_available));
+  const comboOff = !!opts && missing.length === 0 && !canAdd && available;   // complete choice that does not exist / is sold out
   const images = p.product_images;
   const saving = Math.max(0, Number(p.price) - unitPrice(p));
   usePageMeta({
@@ -142,7 +152,15 @@ function Detail({ product: p }) {
   });
 
   const onAdd = () => {
-    if (!canAdd) return;
+    if (!available) return;
+    if (!canAdd) {   // incomplete or unavailable choice: say what is missing, shake that group and put the focus on it
+      setTried(true); setShake(true);
+      requestAnimationFrame(() => {
+        const el = document.querySelector(`.options [data-dim="${missing[0] || 'size'}"] [role="radio"]:not(:disabled), .variants .variant:not(:disabled)`);
+        el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }); el?.focus?.({ preventScroll: true });
+      });
+      return;
+    }
     add({
       productId: p.id, variantId: variant?.id || null, qty, price: unitPrice(p), slug: p.slug,
       name_ar: p.name_ar, name_fr: p.name_fr,
@@ -165,17 +183,19 @@ function Detail({ product: p }) {
         <p className={`avail ${available ? 'ok' : 'bad'}`} role="status"><span className="avail-dot" aria-hidden="true" />{available ? t('product.available') : t('product.allUnavailable')}</p>
         {loc(p, 'description') && <p className="desc">{loc(p, 'description')}</p>}
 
-        {hasVariants && (
-          <fieldset className="variants">
-            <legend>{t('product.choose')}</legend>
-            {p.product_variants.map((v) => (
-              <button key={v.id} type="button" disabled={!v.is_available} aria-pressed={v.id === variantId}
-                className={`variant${v.id === variantId ? ' active' : ''}${v.is_available ? '' : ' off'}`} onClick={() => setVariantId(v.id)}>
-                {loc(v, 'label')}{!v.is_available && <small> — {t('product.unavailable')}</small>}
-              </button>
-            ))}
-          </fieldset>
-        )}
+        {hasVariants && (opts
+          ? <VariantPicker variants={p.product_variants} opts={opts} sel={sel} onChange={(n) => { setSel(n); setAdded(false); }} missing={missing} shake={shake} />
+          : (
+            <fieldset className="variants">
+              <legend>{t('product.choose')}</legend>
+              {p.product_variants.map((v) => (
+                <button key={v.id} type="button" disabled={!v.is_available} aria-pressed={v.id === variantId}
+                  className={`variant${v.id === variantId ? ' active' : ''}${v.is_available ? '' : ' off'}`} onClick={() => setVariantId(v.id)}>
+                  {loc(v, 'label')}{!v.is_available && <small> — {t('product.unavailable')}</small>}
+                </button>
+              ))}
+            </fieldset>
+          ))}
 
         <div className="buy" id="buy-box">
           <div className="field narrow"><label htmlFor="qty">{t('product.qty')}</label>
@@ -185,12 +205,15 @@ function Detail({ product: p }) {
               <button type="button" onClick={() => setQty(clampQty(qty + 1))} disabled={qty >= MAX_QTY} aria-label={t('cart.increase')}><IconPlus width={18} height={18} /></button>
             </div>
           </div>
-          <button className={`btn btn-primary btn-lg buy-btn${flash ? ' is-added' : ''}`} disabled={!canAdd} onClick={onAdd}>
+          <button className={`btn btn-primary btn-lg buy-btn${flash ? ' is-added' : ''}`} disabled={!available} onClick={onAdd}>
             {flash ? <><IconCheck width={20} height={20} className="pop-in" />{t('product.added')}</> : <><IconBag width={20} height={20} />{t('product.add')}</>}
           </button>
           <FavoriteButton product={p} className="fav-inline" />
         </div>
-        {available && hasVariants && !variant && <p className="hint">{t('product.pickVariant')}</p>}
+        {available && needVariant && !comboOff && (opts
+          ? missing.length > 0 && <p className={`hint${tried ? ' bad' : ''}`} role={tried ? 'alert' : undefined}>{t(missing.length === 2 ? 'product.pickBoth' : missing[0] === 'color' ? 'product.pickColor' : 'product.pickSize')}</p>
+          : <p className="hint">{t('product.pickVariant')}</p>)}
+        {(comboOff || (opts && needVariant && missing.length === 0)) && <p className="hint bad" role="alert">{t('product.comboUnavailable')}</p>}
         {added && <p className="added-note" role="status"><IconCheck width={18} height={18} />{t('product.added')} — <Link to="/cart">{t('product.viewCart')}</Link></p>}
 
         <ul className="perks">
@@ -200,7 +223,7 @@ function Detail({ product: p }) {
         </ul>
       </div>
     </article>
-    <StickyBuy p={p} canAdd={canAdd} needVariant={hasVariants && !variant} onAdd={onAdd} />
+    <StickyBuy p={p} canAdd={canAdd} needVariant={needVariant} onAdd={onAdd} />
     <Related product={p} />
     </>
   );
@@ -232,7 +255,7 @@ function StickyBuy({ p, canAdd, needVariant, onAdd }) {
   }, []);
   useEffect(() => { document.body.classList.toggle('has-sticky-buy', show); return () => document.body.classList.remove('has-sticky-buy'); }, [show]);
   if (!show) return null;
-  const go = needVariant ? () => document.querySelector('.variants')?.scrollIntoView({ block: 'center', behavior: 'smooth' }) : onAdd;
+  const go = needVariant ? () => document.querySelector('.options, .variants')?.scrollIntoView({ block: 'center', behavior: 'smooth' }) : onAdd;
   return (
     <div className="sticky-buy" role="region" aria-label={t('product.add')}>
       <div className="sb-info"><strong className="sb-name">{loc(p, 'name')}</strong><span className="sb-price">{money(unitPrice(p))}</span></div>

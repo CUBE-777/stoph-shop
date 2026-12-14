@@ -57,3 +57,4 @@ export const IconList = I(<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18
 export const IconReturn = I(<><path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></>);
 export const IconLogout = I(<><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" /><path d="m10 16-4-4 4-4M6 12h10" /></>);
 export const IconExternal = I(<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />);
+export const IconPipette = I(<><path d="m14.5 6 3.5 3.5" /><path d="M16.800 3.800a2.100 2.100 0 0 1 3 3L18 8.600 15.400 6 16.800 3.800Z" /><path d="m14.600 7.400-9.200 9.200a1.500 1.500 0 0 0-.4.800l-.3 2.300 2.300-.3a1.500 1.500 0 0 0 .8-.4l9.200-9.200" /></>);

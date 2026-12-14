@@ -1,0 +1,31 @@
+// Colour / size selection + admin eyedropper strings (merged last). Every key exists in BOTH languages (checked by tests).
+export const variantsText = {
+  ar: {
+    'product.color': 'اللون', 'product.size': 'المقاس',
+    'product.pickColor': 'اختر اللون أولاً', 'product.pickSize': 'اختر المقاس أولاً', 'product.pickBoth': 'اختر اللون والمقاس أولاً',
+    'product.comboUnavailable': 'هذه التركيبة غير متوفرة حالياً، جرّب لوناً أو مقاساً آخر.',
+    'admin.cp.open': 'التقاط اللون من صورة المنتج', 'admin.cp.title': 'التقاط اللون من الصورة',
+    'admin.cp.help': 'اضغط على الصورة (أو اسحب) لأخذ اللون. يُحسب متوسط منطقة صغيرة لنتيجة أدق.',
+    'admin.cp.noImages': 'ارفع صورة للمنتج أولاً ثم احفظ أو اختر اللون يدوياً.',
+    'admin.cp.canvas': 'صورة المنتج: اضغط لالتقاط اللون',
+    'admin.cp.blocked': 'تعذّر قراءة ألوان هذه الصورة (حماية المتصفح). اختر اللون يدوياً أو من الشاشة.',
+    'admin.cp.loadError': 'تعذّر تحميل الصورة.',
+    'admin.cp.area': 'حجم منطقة الالتقاط', 'admin.cp.area.p': 'نقطة', 'admin.cp.area.m': 'متوسطة', 'admin.cp.area.w': 'واسعة',
+    'admin.cp.screen': 'التقاط من الشاشة', 'admin.cp.suggested': 'ألوان مقترحة من الصورة',
+    'admin.cp.name': 'الاسم المقترح', 'admin.cp.apply': 'استخدام هذا اللون',
+  },
+  fr: {
+    'product.color': 'Couleur', 'product.size': 'Taille',
+    'product.pickColor': 'Choisissez d’abord la couleur', 'product.pickSize': 'Choisissez d’abord la taille', 'product.pickBoth': 'Choisissez d’abord la couleur et la taille',
+    'product.comboUnavailable': 'Cette combinaison n’est pas disponible pour le moment, essayez une autre couleur ou taille.',
+    'admin.cp.open': 'Prélever la couleur sur la photo', 'admin.cp.title': 'Prélever la couleur sur la photo',
+    'admin.cp.help': 'Cliquez (ou glissez) sur la photo pour prélever la couleur. La moyenne d’une petite zone est utilisée pour plus de précision.',
+    'admin.cp.noImages': 'Ajoutez d’abord une photo du produit, ou saisissez la couleur à la main.',
+    'admin.cp.canvas': 'Photo du produit : cliquez pour prélever la couleur',
+    'admin.cp.blocked': 'Impossible de lire les couleurs de cette image (protection du navigateur). Saisissez la couleur ou prélevez-la à l’écran.',
+    'admin.cp.loadError': 'Impossible de charger l’image.',
+    'admin.cp.area': 'Taille de la zone de prélèvement', 'admin.cp.area.p': 'Point', 'admin.cp.area.m': 'Moyenne', 'admin.cp.area.w': 'Large',
+    'admin.cp.screen': 'Prélever à l’écran', 'admin.cp.suggested': 'Couleurs suggérées par la photo',
+    'admin.cp.name': 'Nom suggéré', 'admin.cp.apply': 'Utiliser cette couleur',
+  },
+};
