@@ -119,13 +119,13 @@ export function Field({ label, error, hint, children, htmlFor }) {
 }
 
 // ---- Product ------------------------------------------------------------------------------------------------------
-export function ProductImage({ product, size = 'card', image }) {
+export function ProductImage({ product, size = 'card', image, priority = false }) {
   const { t, loc } = useSettings();
   const [broken, setBroken] = useState(false);
   const img = image || product.product_images?.[0];
   useEffect(() => { setBroken(false); }, [img?.path]);
   if (!img || broken) return <div className={`img-ph img-${size}`}><IconBag width={28} height={28} /><span>{t('product.noImage')}</span></div>;
-  return <FitImage className={`img-${size}`} src={imageUrl(img.path)} alt={img.alt || loc(product, 'name')} lazy onError={() => setBroken(true)} />;
+  return <FitImage className={`img-${size}`} src={imageUrl(img.path)} alt={img.alt || loc(product, 'name')} lazy={!priority} priority={priority} onError={() => setBroken(true)} />;
 }
 
 export function Price({ product, large = false }) {
@@ -146,16 +146,20 @@ export function FavoriteButton({ product, className = '' }) {
   const { t, loc } = useSettings();
   const fav = useFavorites();
   const on = fav.has(product.id);
+  const [pulse, setPulse] = useState(false);
+  useEffect(() => { if (!pulse) return undefined; const id = setTimeout(() => setPulse(false), 500); return () => clearTimeout(id); }, [pulse]);
   return (
-    <button type="button" className={`fav-btn ${className}${on ? ' on' : ''}`} aria-pressed={on}
-      aria-label={`${on ? t('fav.remove') : t('fav.add')}: ${loc(product, 'name')}`} onClick={() => fav.toggle(product.id)}>
+    <button type="button" className={`fav-btn ${className}${on ? ' on' : ''}${pulse ? ' pulse' : ''}`} aria-pressed={on}
+      aria-label={`${on ? t('fav.remove') : t('fav.add')}: ${loc(product, 'name')}`} onClick={() => { if (!on) setPulse(true); fav.toggle(product.id); }}>
       <IconHeart filled={on} width={20} height={20} />
     </button>
   );
 }
 
 const MAX_DOTS = 4;
-export function ProductCard({ product }) {
+// Touch screens have no hover, so the second photo (hover swap) would be downloaded for nothing: render it only where hover exists.
+const CAN_HOVER = typeof window !== 'undefined' && !!window.matchMedia?.('(hover: hover)').matches;
+export function ProductCard({ product, index, priority = false }) {
   const { loc, t, lang } = useSettings();
   const { available } = productAvailability(product);
   const second = product.product_images?.[1];
@@ -166,11 +170,11 @@ export function ProductCard({ product }) {
   const shown = hoverColor ? imagesForColor(product.product_images, hoverColor)[0] : null;
   const to = (key) => `/products/${product.slug}${key ? `?color=${colorParam(key)}` : ''}`;
   return (
-    <article className={`card${available ? '' : ' card-off'}`}>
+    <article className={`card${available ? '' : ' card-off'}`} style={index == null ? undefined : { '--i': Math.min(index, 7) }}>
       <div className="card-media">
         <Link to={to(hoverColor)} className="card-link" tabIndex={-1} aria-hidden="true">
-          <ProductImage product={product} image={shown || undefined} />
-          {!shown && second && !secondBroken && <FitImage className="img-card img-alt" src={imageUrl(second.path)} lazy onError={() => setSecondBroken(true)} />}
+          <ProductImage product={product} image={shown || undefined} priority={priority} />
+          {CAN_HOVER && !shown && second && !secondBroken && <FitImage className="img-card img-alt" src={imageUrl(second.path)} lazy onError={() => setSecondBroken(true)} />}
         </Link>
         {!available && <span className="badge badge-off">{t('product.unavailable')}</span>}
         {available && isOnSale(product) && <span className="badge badge-corner">−{discountPercent(product)}%</span>}

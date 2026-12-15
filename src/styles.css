@@ -929,3 +929,57 @@ html[lang='ar'] .a-grp-h { letter-spacing: 0; text-transform: none; font-size: .
 .cv-presets { display: flex; gap: var(--s2); flex-wrap: wrap; flex-basis: 100%; }
 .cv-sizes .hint { flex-basis: 100%; margin: 0; }
 .img-color { width: 140px; margin-block: var(--s1); }
+
+/* =====================================================================================================================
+   Storefront UX polish (phase 1). Tokens, colours and fonts are untouched: this block only adds motion + small components.
+   Logical properties only (RTL/LTR). Every animation below is switched off by the prefers-reduced-motion block at its end.
+   ===================================================================================================================== */
+/* page change: a quick fade (opacity only, so sticky / full-bleed children are never affected) */
+.page-enter { animation: fade-in .28s ease; }
+/* sections of the home page + related products appear once, as they scroll into view (see useReveal) */
+.reveal { opacity: 0; transform: translateY(14px); transition: opacity .5s var(--ease), transform .5s var(--ease); }
+.reveal.is-in { opacity: 1; transform: none; }
+/* product grids: cards rise in a short stagger (index is capped at 7 in ProductCard, so a long list never waits) */
+.grid > .card { animation: rise .45s var(--ease) both; animation-delay: calc(var(--i, 0) * 45ms); }
+.grid.is-refreshing { opacity: .55; pointer-events: none; transition: opacity .2s; }
+/* photo frames: soft shimmer until the picture has loaded */
+.fit:not(.is-loaded) { background-image: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--bg) 60%, transparent) 50%, transparent 70%); background-size: 220% 100%; animation: shimmer 1.4s linear infinite; }
+/* empty / error states and the order confirmation ease in */
+.state { animation: rise .4s var(--ease) both; }
+.success h1, .success-thanks, .success-facts, .track-card { animation: rise .5s var(--ease) .15s both; }
+
+/* interaction feedback */
+.fav-btn.pulse svg { animation: pop .45s var(--ease); }
+.cart-bump svg { animation: bump .55s var(--ease); }
+.qty-pop { display: inline-block; animation: qty-pop .25s var(--ease); }
+@keyframes qty-pop { from { opacity: .2; transform: translateY(-35%); } }
+.buy-btn.is-added { animation: added-ring .6s var(--ease); }
+@keyframes added-ring { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--action) 50%, transparent); } to { box-shadow: 0 0 0 14px transparent; } }
+
+/* products: removable filter chips + search clear button */
+.active-filters { list-style: none; display: flex; flex-wrap: wrap; gap: var(--s2); margin: 0 0 var(--s4); padding: 0; }
+.chip-x { gap: 6px; min-height: 40px; padding-inline: var(--s3) var(--s2); }
+.chip-x:hover { border-color: var(--action); color: var(--text); }
+.search input { padding-inline-end: 88px; }
+.search input::-webkit-search-cancel-button { appearance: none; display: none; }
+.search-clear { position: absolute; inset-block: 3px; inset-inline-end: 46px; width: 40px; display: grid; place-items: center; padding: 0; color: var(--muted); background: transparent; border: 0; border-radius: 50%; cursor: pointer; }
+.search-clear:hover { color: var(--text); background: var(--surface-2); }
+
+/* cash on delivery / delivery / returns information */
+.ship-note { margin: var(--s3) 0 0; color: var(--muted); font-size: .85rem; line-height: 1.5; }
+.ship-note a, .summary-link a { display: inline-flex; align-items: center; min-height: 40px; color: var(--accent-strong); font-weight: 600; }
+.summary-link { margin: var(--s2) 0 0; font-size: .85rem; }
+.form-total { margin: var(--s3) 0; font-weight: 600; }
+.form-total strong { font: 700 1.25rem var(--font-display); }
+@media (min-width: 900px) { .form-total { display: none; } }
+.next-steps { margin-block-start: var(--s5); padding: var(--s4); border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface-2); }
+.next-steps h2 { margin: 0 0 var(--s3); font-size: 1rem; }
+.next-steps ol { list-style: none; display: grid; gap: var(--s3); margin: 0 0 var(--s2); padding: 0; }
+.next-steps li { display: flex; align-items: center; gap: var(--s3); font-size: .92rem; }
+.next-steps .perk-ico { width: 34px; height: 34px; }
+.info-card:target { border-color: var(--action); box-shadow: 0 0 0 3px color-mix(in srgb, var(--action) 18%, transparent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal { opacity: 1; transform: none; }
+  .page-enter, .grid > .card, .state, .success h1, .success-thanks, .success-facts, .track-card, .fit:not(.is-loaded) { animation: none; }
+}

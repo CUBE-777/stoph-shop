@@ -8,6 +8,7 @@ import { IconArrow, IconBox, IconPhone, IconTruck, Khatim } from '../components/
 import { CAROUSEL_DEFAULTS, unitPrice } from '../lib/shop.js';
 import { imageUrl } from '../lib/supabase.js';
 import { usePageMeta } from '../lib/meta.js';
+import { useReveal } from '../lib/motion.js';
 
 // Branded hero shown when the admin has no eligible banner (or the banners could not be loaded).
 // The collage uses REAL products from the catalogue (best sellers, then newest); with none, the brand mark stands alone.
@@ -40,8 +41,9 @@ function FallbackHero({ products }) {
 // A product row: horizontal scroll-snap rail on phones, grid on larger screens. Hidden when there is nothing to show.
 function Row({ id, title, state, to, band = false }) {
   const { t } = useSettings();
+  const reveal = useReveal();
   const more = to && <Link className="more-link" to={to}>{t('home.viewAll')}<IconArrow className="i-dir" width={18} height={18} /></Link>;
-  const wrap = (children) => (band ? <section className="band" aria-labelledby={id}><div className="band-in">{children}</div></section> : <section aria-labelledby={id}>{children}</section>);
+  const wrap = (children) => (band ? <section {...reveal} className={`band${reveal.className ? ` ${reveal.className}` : ''}`} aria-labelledby={id}><div className="band-in">{children}</div></section> : <section {...reveal} aria-labelledby={id}>{children}</section>);
   if (state.loading) return wrap(<><div className="row-head"><h2 id={id}>{title}</h2></div><div className="rail rail-skeleton" aria-hidden="true">{[0, 1, 2, 3].map((k) => <div key={k} className="sk-card"><div className="sk sk-media" /><div className="sk sk-line" /><div className="sk sk-line sk-short" /></div>)}</div></>);
   if (state.error || !state.data || state.data.length === 0) return null;
   return wrap(<>
@@ -52,6 +54,8 @@ function Row({ id, title, state, to, band = false }) {
 
 export default function Home() {
   const { t, loc } = useSettings();
+  const trustReveal = useReveal();
+  const catsReveal = useReveal();
   usePageMeta({ title: t('home.cta'), description: t('meta.home'), path: '/' });
   const banners = useAsync(listBanners, []);
   const carousel = useAsync(getCarouselSettings, []);
@@ -70,14 +74,14 @@ export default function Home() {
         ? <HeroCarousel banners={slides} settings={carousel.data || CAROUSEL_DEFAULTS} />
         : <FallbackHero products={heroProducts} />}
 
-      <section className="trust" aria-label={t('home.trustLabel')}>
+      <section {...trustReveal} className={`trust${trustReveal.className ? ` ${trustReveal.className}` : ''}`} aria-label={t('home.trustLabel')}>
         {[[IconBox, 'cod', 'codText'], [IconTruck, 'nation', 'nationText'], [IconPhone, 'confirm', 'confirmText']].map(([Icon, h, p]) => (
           <div key={h}><span className="trust-ico"><Icon width={22} height={22} /></span><div><h3>{t(`home.${h}`)}</h3><p>{t(`home.${p}`)}</p></div></div>
         ))}
       </section>
 
       {cats.data?.length > 0 && (
-        <section aria-labelledby="h-cats">
+        <section {...catsReveal} aria-labelledby="h-cats">
           <div className="row-head"><h2 id="h-cats">{t('home.categories')}</h2></div>
           <ul className="cat-tiles">
             {cats.data.map((c, k) => (

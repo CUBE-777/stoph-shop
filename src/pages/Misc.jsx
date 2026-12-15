@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { usePageMeta } from '../lib/meta.js';
 import { StateView } from '../components/ui.jsx';
-import { IconArrow, IconCheck, IconCopy, IconMail, IconPhone, IconWhatsapp } from '../components/Icons.jsx';
+import { IconArrow, IconBox, IconCheck, IconCopy, IconMail, IconPhone, IconWhatsapp } from '../components/Icons.jsx';
+import { scrollBehavior } from '../lib/motion.js';
 
 export function OrderSuccess() {
   const { t, money } = useSettings();
@@ -35,6 +36,7 @@ export function OrderSuccess() {
         </div>
       )}
       <p className="success-next"><IconPhone width={18} height={18} />{t('success.next')}</p>
+      <p className="success-next"><IconBox width={18} height={18} />{t('success.codReminder')}</p>
       <Link className="btn btn-primary btn-lg" to="/products">{t('success.continue')}</Link>
     </section>
   );
@@ -42,13 +44,20 @@ export function OrderSuccess() {
 
 export function Info() {
   const { t } = useSettings();
+  const { hash } = useLocation();
+  // /delivery#returns: the layout scrolls to the top on navigation, so jump to the section right after it
+  useEffect(() => {
+    if (!hash) return undefined;
+    const id = setTimeout(() => document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ block: 'start', behavior: scrollBehavior() }), 80);
+    return () => clearTimeout(id);
+  }, [hash]);
   usePageMeta({ title: t('info.title'), description: t('meta.delivery'), path: '/delivery' });
   return (
     <article className="prose">
       <div className="page-head"><h1>{t('info.title')}</h1></div>
       <div className="info-grid">
         {['delivery', 'payment', 'confirm', 'returns'].map((k) => (
-          <section key={k} className="info-card"><h2>{t(`info.${k}H`)}</h2><p>{t(`info.${k}`)}</p></section>
+          <section key={k} id={k} className="info-card"><h2>{t(`info.${k}H`)}</h2><p>{t(`info.${k}`)}</p></section>
         ))}
       </div>
     </article>

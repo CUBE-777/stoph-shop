@@ -13,7 +13,11 @@ import ErrorBoundary from './ErrorBoundary.jsx';
 function SearchForm({ id, onDone }) {
   const { t } = useSettings();
   const navigate = useNavigate();
-  const [q, setQ] = useState('');
+  const { pathname, search } = useLocation();
+  const urlQ = pathname === '/products' ? new URLSearchParams(search).get('q') || '' : '';
+  const [q, setQ] = useState(urlQ);
+  const input = useRef(null);
+  useEffect(() => { setQ(urlQ); }, [urlQ]);          // the box shows the term that produced the results on screen
   const submit = (e) => {
     e.preventDefault();
     const term = q.trim();
@@ -23,7 +27,8 @@ function SearchForm({ id, onDone }) {
   return (
     <form className="search" role="search" onSubmit={submit}>
       <label className="sr" htmlFor={id}>{t('search.label')}</label>
-      <input id={id} type="search" enterKeyHint="search" autoComplete="off" placeholder={t('search.placeholder')} value={q} maxLength={60} onChange={(e) => setQ(e.target.value)} />
+      <input ref={input} id={id} type="search" enterKeyHint="search" autoComplete="off" placeholder={t('search.placeholder')} value={q} maxLength={60} onChange={(e) => setQ(e.target.value)} />
+      {q && <button className="search-clear" type="button" aria-label={t('search.clear')} onClick={() => { setQ(''); input.current?.focus(); }}><IconClose width={16} height={16} /></button>}
       <button className="search-btn" type="submit" aria-label={t('search.submit')}><IconSearch width={20} height={20} /></button>
     </form>
   );
@@ -85,6 +90,7 @@ export default function Layout() {
   const { t, loc, lang, setLang, theme, setTheme } = useSettings();
   const { count } = useCart();
   const fav = useFavorites();
+  const cartBump = useBump(count);
   const cats = useAsync(listCategories, []);
   const [open, setOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -164,7 +170,7 @@ export default function Layout() {
             <div className="hsearch"><SearchForm id="search-d" /></div>
             <div className="tools">
               <Link to="/favorites" className="icon-btn" aria-label={`${t('nav.favorites')} (${fav.count})`}><IconHeart filled={fav.count > 0} /><CountBadge n={fav.count} /></Link>
-              <Link to="/cart" className="icon-btn" aria-label={`${t('nav.cart')} (${count})`}><IconCart /><CountBadge n={count} /></Link>
+              <Link to="/cart" className={`icon-btn${cartBump ? ' cart-bump' : ''}`} aria-label={`${t('nav.cart')} (${count})`}><IconCart /><CountBadge n={count} /></Link>
             </div>
           </div>
           <nav className="container catnav" aria-label={t('nav.main')}>
@@ -207,7 +213,7 @@ export default function Layout() {
       <main id="main" ref={mainRef} tabIndex={-1} className="container main">
         {!isConfigured ? (
           <StateView kind="error" title={t('setup.title')}><p>{t('setup.body')}</p></StateView>
-        ) : <ErrorBoundary resetKey={pathname + search}><Outlet /></ErrorBoundary>}
+        ) : <ErrorBoundary resetKey={pathname + search}><div key={pathname} className="page-enter"><Outlet /></div></ErrorBoundary>}
       </main>
       <Footer cats={cats.data} />
       {!hideBottom && (

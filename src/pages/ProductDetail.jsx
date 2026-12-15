@@ -10,6 +10,7 @@ import FitImage from '../components/FitImage.jsx';
 import { IconBag, IconBox, IconCheck, IconChevron, IconClose, IconMinus, IconPhone, IconPlus, IconTruck, IconZoom } from '../components/Icons.jsx';
 import { imageUrl } from '../lib/supabase.js';
 import { usePageMeta } from '../lib/meta.js';
+import { scrollBehavior } from '../lib/motion.js';
 import { MAX_QTY, productAvailability, slideIndex, swipeDirection, unitPrice } from '../lib/shop.js';
 import { buildOptions, colorParam, imagesForColor, initialSelection, missingChoices, resolveVariant } from '../lib/variants.js';
 
@@ -173,7 +174,7 @@ function Detail({ product: p }) {
       setTried(true); setShake(true);
       requestAnimationFrame(() => {
         const el = document.querySelector(`.options [data-dim="${missing[0] || 'size'}"] [role="radio"]:not(:disabled), .variants .variant:not(:disabled)`);
-        el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }); el?.focus?.({ preventScroll: true });
+        el?.scrollIntoView?.({ block: 'center', behavior: scrollBehavior() }); el?.focus?.({ preventScroll: true });
       });
       return;
     }
@@ -237,6 +238,8 @@ function Detail({ product: p }) {
             <li key={h}><span className="perk-ico"><Icon width={20} height={20} /></span><span><strong>{t(`home.${h}`)}</strong><small>{t(`home.${d}`)}</small></span></li>
           ))}
         </ul>
+        <p className="ship-note">{t('product.feeNote')}</p>
+        <p className="ship-note"><Link to="/delivery#returns">{t('product.returnsLink')}</Link></p>
       </div>
     </article>
     <StickyBuy p={p} canAdd={canAdd} needVariant={needVariant} onAdd={onAdd} />
@@ -253,7 +256,7 @@ function Related({ product }) {
   return (
     <section aria-labelledby="h-related">
       <div className="row-head"><h2 id="h-related">{t('product.related')}</h2></div>
-      <div className="grid">{state.data.map((x) => <ProductCard key={x.id} product={x} />)}</div>
+      <div className="grid">{state.data.map((x, k) => <ProductCard key={x.id} product={x} index={k} />)}</div>
     </section>
   );
 }
@@ -271,7 +274,7 @@ function StickyBuy({ p, canAdd, needVariant, onAdd }) {
   }, []);
   useEffect(() => { document.body.classList.toggle('has-sticky-buy', show); return () => document.body.classList.remove('has-sticky-buy'); }, [show]);
   if (!show) return null;
-  const go = needVariant ? () => document.querySelector('.options, .variants')?.scrollIntoView({ block: 'center', behavior: 'smooth' }) : onAdd;
+  const go = needVariant ? () => document.querySelector('.options, .variants')?.scrollIntoView({ block: 'center', behavior: scrollBehavior() }) : onAdd;
   return (
     <div className="sticky-buy" role="region" aria-label={t('product.add')}>
       <div className="sb-info"><strong className="sb-name">{loc(p, 'name')}</strong><span className="sb-price">{money(unitPrice(p))}</span></div>

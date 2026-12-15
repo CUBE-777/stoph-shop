@@ -32,7 +32,7 @@ export function CartLines({ editable = true }) {
               <div className="line-actions">
                 <div className="stepper" role="group" aria-label={`${t('product.qty')}: ${name}`}>
                   <button type="button" onClick={() => update(key, it.qty - 1)} disabled={it.qty <= 1} aria-label={t('cart.decrease')}><IconMinus width={18} height={18} /></button>
-                  <output aria-live="polite">{it.qty}</output>
+                  <output aria-live="polite"><span key={it.qty} className="qty-pop">{it.qty}</span></output>
                   <button type="button" onClick={() => update(key, it.qty + 1)} disabled={it.qty >= MAX_QTY} aria-label={t('cart.increase')}><IconPlus width={18} height={18} /></button>
                 </div>
                 <button type="button" className="btn btn-ghost btn-sm line-remove" onClick={() => remove(key)} aria-label={`${t('cart.remove')}: ${name}`}><IconTrash width={18} height={18} />{t('cart.remove')}</button>
@@ -78,6 +78,7 @@ export default function Cart() {
             ? <button type="button" className="btn btn-primary btn-lg btn-block" disabled>{t('cart.checkout')}</button>
             : <Link className="btn btn-primary btn-lg btn-block" to="/checkout">{t('cart.checkout')}<IconArrow className="i-dir" width={20} height={20} /></Link>}
           <p className="summary-cod"><span className="avail-dot" aria-hidden="true" />{t('checkout.payment')}</p>
+          <p className="summary-link"><Link to="/delivery">{t('product.deliveryReturns')}</Link></p>
         </div>
       </div>
     </>

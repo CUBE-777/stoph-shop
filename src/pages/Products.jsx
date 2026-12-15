@@ -6,6 +6,7 @@ import { useAsync } from '../lib/hooks.js';
 import { listCategories, listProducts, PAGE_SIZE } from '../services/catalog.js';
 import { Async, ProductCard } from '../components/ui.jsx';
 import { errorKey } from '../lib/supabase.js';
+import { IconClose } from '../components/Icons.jsx';
 
 export default function Products() {
   const { t, loc } = useSettings();
@@ -42,6 +43,8 @@ export default function Products() {
   const reset = () => { setQ(''); setParams({}, { replace: true }); };
 
   const anyFilter = Boolean(slug || get('q') || get('min') || get('max') || get('sort'));
+  // what narrows the list besides the category chips and the sort menu: one removable chip each
+  const chips = [['q', `${t('products.search')}: ${get('q')}`], ['min', `${t('products.minPrice')}: ${get('min')}`], ['max', `${t('products.maxPrice')}: ${get('max')}`]].filter(([k]) => get(k));
   return (
     <>
       <div className="page-head">
@@ -78,16 +81,23 @@ export default function Products() {
           </details>
         </div>
       </form>
+      {chips.length > 0 && (
+        <ul className="active-filters" aria-label={t('products.activeFilters')}>
+          {chips.map(([k, label]) => (
+            <li key={k}><button type="button" className="chip chip-x" onClick={() => setParam(k, '')} aria-label={`${t('products.removeFilter')}: ${label}`}>{label}<IconClose width={14} height={14} /></button></li>
+          ))}
+        </ul>
+      )}
 
-      <Async state={(catPending || list.data == null) && !list.error ? { loading: true, error: null, data: null } : list} skeleton="grid" emptyKind="search" emptyTitle={t('products.emptyTitle')} empty={<p>{t('products.empty')}</p>}
+      <Async state={(catPending || list.data == null) && !list.error ? { loading: true, error: null, data: null } : list} skeleton="grid" emptyKind="search" emptyTitle={t('products.emptyTitle')} empty={get('q') ? <p>{t('products.emptyFor')} <strong>«{get('q')}»</strong>. {t('products.emptyTip')}</p> : <p>{t('products.empty')}</p>}
         emptyActions={anyFilter ? <button type="button" className="btn btn-primary" onClick={reset}>{t('products.reset')}</button> : null} isEmpty={(d) => !d || d.length === 0}>
         {(d) => (
           <>
             <p className="result-count" aria-live="polite"><strong>{d.length + extra.items.length}</strong> {t('products.count')}</p>
-            <div className="grid">{[...d, ...extra.items].map((p) => <ProductCard key={p.id} product={p} />)}</div>
+            <div className={`grid${list.loading ? ' is-refreshing' : ''}`} aria-busy={list.loading || undefined}>{[...d, ...extra.items].map((p, k) => <ProductCard key={p.id} product={p} index={k % PAGE_SIZE} priority={k < 4} />)}</div>
             {extra.error && <p className="bad center" role="alert">{t(extra.error)}</p>}
             {!extra.done && d.length >= PAGE_SIZE && (
-              <p className="center"><button className="btn btn-lg" disabled={extra.busy} onClick={loadMore(d.length + extra.items.length)}>{extra.busy ? t('common.loading') : t('common.more')}</button></p>
+              <p className="center"><button className="btn btn-lg" disabled={extra.busy} onClick={loadMore(d.length + extra.items.length)}>{extra.busy ? <><span className="spinner spinner-sm" aria-hidden="true" />{t('common.loading')}</> : t('common.more')}</button></p>
             )}
           </>
         )}

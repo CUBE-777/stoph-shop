@@ -4,6 +4,7 @@ import { phase3 } from './phase3.js';
 import { storefront } from './storefront.js';
 import { redesign } from './redesign.js';
 import { variantsText } from './variants.js';
+import { polish } from './polish.js';
 
 const base = {
   ar: {
@@ -170,6 +171,6 @@ const base = {
 };
 
 export const dictionary = {
-  ar: { ...base.ar, ...phase2.ar, ...phase3.ar, ...storefront.ar, ...redesign.ar, ...variantsText.ar },
-  fr: { ...base.fr, ...phase2.fr, ...phase3.fr, ...storefront.fr, ...redesign.fr, ...variantsText.fr },
+  ar: { ...base.ar, ...phase2.ar, ...phase3.ar, ...storefront.ar, ...redesign.ar, ...variantsText.ar, ...polish.ar },
+  fr: { ...base.fr, ...phase2.fr, ...phase3.fr, ...storefront.fr, ...redesign.fr, ...variantsText.fr, ...polish.fr },
 };

@@ -7,9 +7,10 @@ import { getShippingRates, placeOrder, quoteOrder } from '../services/catalog.js
 import { errorKey } from '../lib/supabase.js';
 import { checkoutSignature, clearCheckoutToken, getCheckoutToken, normalizeCoupon, normalizePhone, pickShippingFee, toLatinDigits, validateCheckout } from '../lib/shop.js';
 import { Field, StateView } from '../components/ui.jsx';
-import { IconCheck, IconLock } from '../components/Icons.jsx';
+import { IconBox, IconCheck, IconLock, IconPhone, IconTruck } from '../components/Icons.jsx';
 import { CartLines } from './Cart.jsx';
 import { usePageMeta } from '../lib/meta.js';
+import { scrollBehavior } from '../lib/motion.js';
 
 export default function Checkout() {
   const { t, money } = useSettings();
@@ -64,7 +65,11 @@ export default function Checkout() {
     const errs = validateCheckout(clean);
     setErrors(errs);
     setSubmitError(null);
-    if (Object.keys(errs).length) return;
+    if (Object.keys(errs).length) {
+      const first = ['full_name', 'phone', 'city', 'address', 'notes'].find((k) => errs[k]);
+      requestAnimationFrame(() => { const el = document.getElementById(first); el?.scrollIntoView?.({ block: 'center', behavior: scrollBehavior() }); el?.focus?.({ preventScroll: true }); });
+      return;
+    }
     lock.current = true;
     setBusy(true);
     try {
@@ -95,27 +100,37 @@ export default function Checkout() {
         <form className="checkout-form" onSubmit={submit} noValidate aria-describedby={submitError ? 'submit-err' : undefined}>
           <h2 className="form-h">{t('checkout.yourDetails')}</h2>
           <Field label={t('checkout.name')} htmlFor="full_name" error={errors.full_name && t(`err.${errors.full_name}`)}>
-            <input id="full_name" autoComplete="name" value={form.full_name} onChange={set('full_name')} maxLength={100} aria-invalid={!!errors.full_name} required />
+            <input id="full_name" autoComplete="name" enterKeyHint="next" value={form.full_name} onChange={set('full_name')} maxLength={100} aria-invalid={!!errors.full_name} aria-describedby={errors.full_name ? 'full_name-err' : undefined} required />
           </Field>
           <Field label={t('checkout.phone')} htmlFor="phone" hint={t('checkout.phoneHint')} error={errors.phone && t(`err.${errors.phone}`)}>
-            <input id="phone" type="tel" inputMode="tel" autoComplete="tel" dir="ltr" value={form.phone} onChange={set('phone')} maxLength={20} aria-invalid={!!errors.phone} required />
+            <input id="phone" type="tel" inputMode="tel" autoComplete="tel" dir="ltr" value={form.phone} onChange={set('phone')} maxLength={20} aria-invalid={!!errors.phone} aria-describedby={errors.phone ? 'phone-err' : undefined} required />
           </Field>
           <Field label={t('checkout.city')} htmlFor="city" error={errors.city && t(`err.${errors.city}`)}>
-            <input id="city" list="cities" autoComplete="address-level2" value={form.city} onChange={set('city')} maxLength={60} aria-invalid={!!errors.city} required />
+            <input id="city" list="cities" autoComplete="address-level2" value={form.city} onChange={set('city')} maxLength={60} aria-invalid={!!errors.city} aria-describedby={errors.city ? 'city-err' : undefined} required />
             <datalist id="cities">{cities.map((c) => <option key={c} value={c} />)}</datalist>
           </Field>
           <Field label={t('checkout.address')} htmlFor="address" error={errors.address && t(`err.${errors.address}`)}>
-            <textarea id="address" rows="3" autoComplete="street-address" value={form.address} onChange={set('address')} maxLength={300} aria-invalid={!!errors.address} required />
+            <textarea id="address" rows="3" autoComplete="street-address" value={form.address} onChange={set('address')} maxLength={300} aria-invalid={!!errors.address} aria-describedby={errors.address ? 'address-err' : undefined} required />
           </Field>
           <Field label={t('checkout.notes')} htmlFor="notes" error={errors.notes && t(`err.${errors.notes}`)}>
             <textarea id="notes" rows="2" value={form.notes} onChange={set('notes')} maxLength={500} />
           </Field>
           {Object.keys(errors).length > 0 && <p className="bad" role="alert">{t('checkout.fix')}</p>}
           {submitError && <p className="bad" id="submit-err" role="alert">{t(submitError)}</p>}
+          <p className="row form-total"><span>{t('checkout.total')}</span><strong>{quoting ? '…' : quote ? money(quote.total) : money(fee == null ? subtotal : subtotal + fee)}</strong></p>
           <button className="btn btn-primary btn-lg btn-block" type="submit" disabled={busy || hasUnavailable}>
             {busy ? <><span className="spinner spinner-sm" aria-hidden="true" />{t('checkout.submitting')}</> : <><IconLock width={18} height={18} />{t('checkout.submit')}</>}
           </button>
           <p className="form-cod"><span className="avail-dot" aria-hidden="true" />{t('checkout.payment')}</p>
+          <section className="next-steps" aria-labelledby="h-next">
+            <h2 id="h-next">{t('checkout.whatNext')}</h2>
+            <ol>
+              <li><span className="perk-ico"><IconPhone width={18} height={18} /></span>{t('checkout.next1')}</li>
+              <li><span className="perk-ico"><IconTruck width={18} height={18} /></span>{t('checkout.next2')}</li>
+              <li><span className="perk-ico"><IconBox width={18} height={18} /></span>{t('checkout.next3')}</li>
+            </ol>
+            <Link className="more-link" to="/delivery">{t('info.seeAll')}</Link>
+          </section>
           {hasUnavailable && <p className="bad" role="alert">{t('cart.unavailableLine')} <Link to="/cart">{t('nav.cart')}</Link></p>}
         </form>
 
