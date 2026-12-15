@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { useAsync } from '../lib/hooks.js';
@@ -6,46 +6,80 @@ import { Async, Field } from '../components/ui.jsx';
 import { IconPipette } from '../components/Icons.jsx';
 import ColorPickerDialog from './ColorPicker.jsx';
 import ColorsEditor from './ColorsEditor.jsx';
+import ImageStats from './ImageStats.jsx';
+import { optimizeImage } from '../lib/image.js';
+import { IMAGE_MAX_INPUT_BYTES, classifyImageType } from '../lib/imagePlan.js';
+import { filterProducts, productAttention } from '../lib/adminStats.js';
 import { cssColor, nearestColorName } from '../lib/color.js';
 import { optKey } from '../lib/variants.js';
 import { addColorGroup, autoLabels, canGroup, groupVariants, matrixProblem, removedIds, setGroupColor } from '../lib/variantGroups.js';
 import { errorKey, imageUrl } from '../lib/supabase.js';
 import { productAvailability } from '../lib/shop.js';
 import { useAdmin } from './context.js';
-import { ALLOWED_IMAGES, MAX_IMAGE_BYTES, adminCategories, adminProduct, adminProducts, deleteProduct, saveProduct } from '../services/admin.js';
+import { ALLOWED_IMAGES, adminCategories, adminProduct, adminProducts, deleteProduct, saveProduct, setProductFlags } from '../services/admin.js';
 
 export function ProductList() {
   const { t, loc, money } = useSettings();
   const { can } = useAdmin();
   const state = useAsync(adminProducts, []);
+  const [q, setQ] = useState('');
+  const [chip, setChip] = useState('all');
+  const [pending, setPending] = useState(null);   // product id being toggled
+  const [err, setErr] = useState(null);
   const remove = async (p) => {
     if (!window.confirm(t('common.confirmDelete'))) return;
     try { await deleteProduct(p.id); state.reload(); } catch (e) { window.alert(t(errorKey(e))); }
   };
+  const toggle = async (p, patch) => {
+    setPending(p.id); setErr(null);
+    try { await setProductFlags(p.id, patch); state.reload(); } catch (e) { setErr(t(errorKey(e))); } finally { setPending(null); }
+  };
+  const all = state.data || [];
+  const att = useMemo(() => productAttention(all), [all]);
+  const shown = useMemo(() => filterProducts(all, { q, state: chip }), [all, q, chip]);
+  const chips = [['all', all.length], ['published', all.filter((p) => p.is_published).length], ['hidden', all.filter((p) => !p.is_published).length], ['soldout', att.soldOut.length], ['partial', att.partial.length]];
+  const soldSet = new Set(att.soldOut); const partSet = new Set(att.partial);
+  const filtering = q.trim() !== '' || chip !== 'all';
   return (
     <>
       <div className="row"><h1>{t('admin.nav.products')}</h1>{can('products.create') && <Link className="btn btn-primary" to="/admin/products/new">{t('admin.products.new')}</Link>}</div>
+      {all.length > 0 && (
+        <div className="orders-filters" role="search">
+          <div className="orders-search">
+            <input type="search" aria-label={t('admin.prod.search')} placeholder={t('admin.prod.search')} autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} maxLength={60} />
+          </div>
+          <div className="chips" role="group" aria-label={t('admin.orders.filter')}>
+            {chips.map(([k, n]) => <button type="button" key={k} className={`chip${chip === k ? ' active' : ''}`} aria-pressed={chip === k} onClick={() => setChip(k)}>{t(`admin.prod.f.${k}`)} ({n})</button>)}
+          </div>
+          <p className="muted result-count" aria-live="polite">{shown.length} {t('admin.prod.of')} {all.length} {t('admin.prod.count')}</p>
+        </div>
+      )}
+      {err && <p className="bad" role="alert">{err}</p>}
       <Async state={state} empty={t('admin.products.empty')} isEmpty={(d) => d.length === 0}>
-        {(d) => (
+        {() => (shown.length === 0 ? (
+          <section className="state" role="status"><p>{t('admin.prod.noMatch')}</p>{filtering && <button className="btn" onClick={() => { setQ(''); setChip('all'); }}>{t('admin.prod.reset')}</button>}</section>
+        ) : (
           <div className="table-wrap"><table className="cards cards-products">
             <thead><tr><th></th><th>{t('admin.f.nameFr')}</th><th>{t('admin.f.price')}</th><th>{t('common.active')}</th><th>{t('product.available')}</th><th>{t('common.actions')}</th></tr></thead>
-            <tbody>{d.map((p) => {
+            <tbody>{shown.map((p) => {
               const img = [...p.product_images].sort((a, b) => a.sort_order - b.sort_order)[0];
               const { available } = productAvailability(p);
               return (
                 <tr key={p.id}>
-                  <td className="c-thumb">{img ? <img className="thumb" src={imageUrl(img.path)} alt="" /> : <span className="thumb img-ph" />}</td>
-                  <td className="c-title">{loc(p, 'name')}</td>
+                  <td className="c-thumb">{img ? <img className="thumb" src={imageUrl(img.path)} alt="" loading="lazy" /> : <span className="thumb img-ph" />}</td>
+                  <td className="c-title">{loc(p, 'name')}{soldSet.has(p) && <span className="pill st-cancelled tag">{t('admin.prod.soldoutTag')}</span>}{partSet.has(p) && <span className="pill tag">{t('admin.prod.partialTag')}</span>}</td>
                   <td data-label={t('admin.f.price')}>{money(p.sale_price ?? p.price)}</td>
                   <td data-label={t('common.active')}>{p.is_published ? t('common.yes') : t('common.no')}</td>
                   <td data-label={t('product.available')}>{available ? t('common.yes') : t('common.no')}</td>
                   <td className="actions c-actions">{can('products.update') && <Link className="btn" to={`/admin/products/${p.id}`}>{t('common.edit')}</Link>}
+                    {can('products.update') && <button className="btn btn-ghost" disabled={pending === p.id} onClick={() => toggle(p, { is_published: !p.is_published })}>{p.is_published ? t('admin.prod.unpublish') : t('admin.prod.publish')}</button>}
+                    {can('products.update') && !productAvailability(p).hasVariants && <button className="btn btn-ghost" disabled={pending === p.id} onClick={() => toggle(p, { is_available: !p.is_available })}>{p.is_available ? t('admin.prod.setUnavail') : t('admin.prod.setAvail')}</button>}
                     {can('products.delete') && <button className="btn btn-ghost" onClick={() => remove(p)}>{t('common.delete')}</button>}</td>
                 </tr>
               );
             })}</tbody>
           </table></div>
-        )}
+        ))}
       </Async>
     </>
   );
@@ -78,15 +112,21 @@ function FormBody({ initial }) {
   const [removedImages, setRemovedImages] = useState([]);
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [uploadPct, setUploadPct] = useState(null);   // null = not uploading
+  const [imgErrs, setImgErrs] = useState([]);
+  const imagesRef = useRef(images); imagesRef.current = images;
+  const gone = useRef(new Set());                     // keys of photos removed while still being compressed
+  const dead = useRef(false);
+  const queue = useRef(Promise.resolve());           // photos are compressed one at a time (keeps phone memory low)
   const [picker, setPicker] = useState(null);   // { kind: 'row' | 'group' | 'new', index?, key? }: what the eyedropper is filling
   const [grouped] = useState(() => canGroup(initial?.product_variants || []));   // colours → sizes → photos editor, unless the product has capacity-only rows
-  useEffect(() => () => images.forEach((i) => i.preview && URL.revokeObjectURL(i.preview)), []); // eslint-disable-line
+  useEffect(() => () => { dead.current = true; imagesRef.current.forEach((i) => i.preview && URL.revokeObjectURL(i.preview)); }, []);
 
   const set = (k) => (e) => setP({ ...p, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   const setV = (i, k, v) => setVariants(variants.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
   const delV = (i) => { if (variants[i].id) setRemovedVariantIds([...removedVariantIds, variants[i].id]); setVariants(variants.filter((_, j) => j !== i)); };
   const move = (i, d) => { const n = [...images]; const j = i + d; if (j < 0 || j >= n.length) return; [n[i], n[j]] = [n[j], n[i]]; setImages(n); };
-  const delImg = (i) => { const im = images[i]; if (im.id) setRemovedImages([...removedImages, im]); if (im.preview) URL.revokeObjectURL(im.preview); setImages(images.filter((_, j) => j !== i)); };
+  const delImg = (i) => { const im = images[i]; if (im.key) gone.current.add(im.key); if (im.id) setRemovedImages([...removedImages, im]); if (im.preview) URL.revokeObjectURL(im.preview); setImages(images.filter((_, j) => j !== i)); };
 
   // Eyedropper result. Legacy row: store the hex and fill EMPTY labels with the colour name (+ size).
   // Colour group: rename the group (its photos follow). New colour: add a group that starts with the previous colour's sizes.
@@ -107,15 +147,41 @@ function FormBody({ initial }) {
     }));
   };
 
-  const addFiles = (list, color = null) => {   // `color` = colour key the new photos belong to (null = general)
-    const next = [];
-    let bad = false;
-    for (const f of list) {
-      if (!ALLOWED_IMAGES.includes(f.type) || f.size > MAX_IMAGE_BYTES) { bad = true; continue; }
-      next.push({ file: f, preview: URL.createObjectURL(f), color });
+  // Every product photo path (main picker and the per-colour pickers) lands here: validate, show a preview at once,
+  // then compress in the browser (WebP, max 1600 px). The file that gets uploaded is the compressed one; no original copy is kept.
+  const addFiles = (list, color = null) => {
+    const files = [...list];
+    if (files.length === 0) return;
+    const errs = []; const items = [];
+    for (const f of files) {
+      const kind = classifyImageType(f.type);
+      if (kind !== 'ok') errs.push([f.name, kind === 'unsupported' ? 'type' : kind]);
+      else if (f.size > IMAGE_MAX_INPUT_BYTES) errs.push([f.name, 'tooLarge']);
+      else items.push({ key: crypto.randomUUID(), file: f, preview: URL.createObjectURL(f), color, processing: true, progress: 0 });
     }
-    setMsg(bad ? { type: 'bad', text: t('admin.f.imgBad') } : null);
-    setImages([...images, ...next]);
+    setMsg(null);
+    setImgErrs(errs.map(([n, c]) => `${n}: ${t(`admin.img.err.${c}`)}`));
+    if (items.length) setImages((cur) => [...cur, ...items]);
+    const patch = (key, p) => setImages((cur) => cur.map((x) => (x.key === key ? { ...x, ...p } : x)));
+    for (const it of items) {
+      queue.current = queue.current.then(async () => {
+        if (gone.current.has(it.key) || dead.current) return;
+        try {
+          const r = await optimizeImage(it.file, { onProgress: (v) => { if (!gone.current.has(it.key)) patch(it.key, { progress: v }); } });
+          if (gone.current.has(it.key) || dead.current) return;
+          const preview = r.file === it.file ? it.preview : URL.createObjectURL(r.file);
+          const { originalSize, finalSize, savedPercent, width, height, kept, overTarget } = r;
+          patch(it.key, { file: r.file, preview, processing: false, optimized: true, stats: { originalSize, finalSize, savedPercent, width, height, kept, overTarget } });
+          if (preview !== it.preview) URL.revokeObjectURL(it.preview);
+        } catch (e) {
+          URL.revokeObjectURL(it.preview);
+          if (!dead.current) {
+            setImages((cur) => cur.filter((x) => x.key !== it.key));
+            setImgErrs((cur) => [...cur, `${it.file.name}: ${t(`admin.img.err.${e.code || 'unreadable'}`)}`]);
+          }
+        }
+      });
+    }
   };
   const onFiles = (e) => { addFiles(e.target.files); e.target.value = ''; };
   const setImgColor = (i, color) => setImages(images.map((x, j) => (j === i ? { ...x, color: color || null } : x)));
@@ -146,17 +212,23 @@ function FormBody({ initial }) {
   const submit = async (e) => {
     e.preventDefault();
     if (busy) return;
+    if (images.some((i) => i.processing)) { setMsg({ type: 'bad', text: t('admin.img.wait') }); return; }
     const vs = grouped ? autoLabels(variants) : variants;   // grouped editor: labels are generated ("كحلي / L")
     const problem = grouped ? matrixProblem(vs) : null;
     if (problem) { setMsg({ type: 'bad', text: t(problem) }); return; }
     if (!valid(vs)) { setMsg({ type: 'bad', text: t('admin.f.invalid') }); return; }
     setBusy(true); setMsg(null);
+    if (images.some((i) => !i.id)) setUploadPct(0);
     try {
-      await saveProduct({ product: p, variants: vs, removedVariantIds, images, removedImages });
+      await saveProduct({
+        product: p, variants: vs, removedVariantIds, images, removedImages,
+        onProgress: ({ loaded, total }) => setUploadPct(total > 0 ? Math.round((loaded / total) * 100) : 0),
+      });
       navigate('/admin/products');
     } catch (err) { setMsg({ type: 'bad', text: t(errorKey(err)) }); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setUploadPct(null); }
   };
+  const processing = images.some((i) => i.processing);
 
   return (
     <form className="admin-form" onSubmit={submit} noValidate>
@@ -215,10 +287,12 @@ function FormBody({ initial }) {
       <fieldset>
         <legend>{t('admin.images')}</legend>
         <p className="hint">{t('admin.images.first')}</p>
+        <p className="hint">{t('admin.img.note')}</p>
         <ul className="img-list">
           {images.map((im, i) => (
-            <li key={im.id || im.preview}>
+            <li key={im.id || im.key || im.preview}>
               <img src={im.preview || imageUrl(im.path)} alt="" />
+              <ImageStats im={im} />
               {colorChoices.length > 0 && (
                 <select className="img-color" aria-label={t('admin.cv.imgColor')} value={optKey(im.color)} onChange={(e) => setImgColor(i, e.target.value)}>
                   <option value="">{t('admin.cv.allColors')}</option>
@@ -234,13 +308,15 @@ function FormBody({ initial }) {
           ))}
         </ul>
         <Field label={t('admin.images.upload')} htmlFor="files"><input id="files" type="file" accept={ALLOWED_IMAGES.join(',')} multiple onChange={onFiles} /></Field>
+        {imgErrs.length > 0 && <ul className="bad img-errs" role="alert">{imgErrs.map((m, i) => <li key={i}>{m}</li>)}</ul>}
       </fieldset>
 
       {dialog && <ColorPickerDialog images={dialog.images} initial={dialog.initial} onApply={applyColor} onClose={() => setPicker(null)} />}
 
       {msg && <p className={msg.type === 'bad' ? 'bad' : 'ok'} role="alert">{msg.text}</p>}
+      {uploadPct !== null && <div className="upload-progress" role="status"><progress max="100" value={uploadPct} aria-label={t('admin.img.uploading')} /><small>{t('admin.img.uploading')} {uploadPct}%</small></div>}
       <div className="row">
-        <button className="btn btn-primary" disabled={busy}>{busy ? t('common.loading') : t('common.save')}</button>
+        <button className="btn btn-primary" disabled={busy || processing}>{busy ? (uploadPct !== null ? `${t('admin.img.uploading')} ${uploadPct}%` : t('common.loading')) : processing ? t('admin.img.processing') : t('common.save')}</button>
         <Link className="btn btn-ghost" to="/admin/products">{t('common.cancel')}</Link>
       </div>
     </form>

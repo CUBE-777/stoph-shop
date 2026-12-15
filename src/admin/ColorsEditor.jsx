@@ -3,6 +3,7 @@ import { useSettings } from '../context/SettingsContext.jsx';
 import { IconClose, IconPipette } from '../components/Icons.jsx';
 import { imageUrl } from '../lib/supabase.js';
 import { ALLOWED_IMAGES } from '../services/admin.js';
+import ImageStats from './ImageStats.jsx';
 import { cssColor, nearestColorName, normalizeHex } from '../lib/color.js';
 import { optKey } from '../lib/variants.js';
 import { addSizes, groupVariants, parseSizes, removeGroup, removeRow, setRow, syncSizes } from '../lib/variantGroups.js';
@@ -75,8 +76,9 @@ export default function ColorsEditor({ variants, images, onVariants, onImages, o
               <div className="cv-photos">
                 <span className="muted">{t('admin.cv.photos')}</span>
                 {own.map(({ im, idx }) => (
-                  <span className="cv-thumb" key={im.id || im.preview}>
+                  <span className="cv-thumb" key={im.id || im.key || im.preview}>
                     <img src={im.preview || imageUrl(im.path)} alt="" />
+                    <ImageStats im={im} compact />
                     <button type="button" aria-label={t('common.delete')} onClick={() => onRemoveImage(idx)}><IconClose width={14} height={14} /></button>
                   </span>
                 ))}

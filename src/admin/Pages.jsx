@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { useAsync } from '../lib/hooks.js';
@@ -6,9 +6,11 @@ import { Async, Field, Logo } from '../components/ui.jsx';
 import { errorKey } from '../lib/supabase.js';
 import { GENERIC_STATUS_TARGETS, ORDER_STATUSES, whatsappMessage, whatsappUrl } from '../lib/shop.js';
 import { CancelReturnPanel, OrderReturnsList, Pager } from './Returns.jsx';
+import MiniBars from './MiniBars.jsx';
+import { fillDays, productAttention, reportKpis } from '../lib/adminStats.js';
 import { useAdmin } from './context.js';
 import {
-  ORDERS_PAGE, adminCategories, adminOrder, adminOrders, adminShipping, dashboard, deleteCategory, deleteShipping, orderHistory,
+  ORDERS_PAGE, adminCategories, adminOrder, adminOrders, adminProducts, adminReport, adminShipping, dashboard, deleteCategory, deleteShipping, orderHistory,
   saveCategory, saveShipping, setOrderStatus, signIn, updatePassword,
 } from '../services/admin.js';
 
@@ -34,19 +36,97 @@ export function Login() {
   );
 }
 
+const isoDay = (d) => d.toISOString().slice(0, 10);
+
+// Each block loads on its own: a failure in one (or a missing permission) never blanks the whole dashboard.
+function Block({ state, children, empty, isEmpty }) {
+  const { t } = useSettings();
+  if (state.loading && !state.data) return <p className="state" role="status">…</p>;
+  if (state.error) return <p className="bad" role="alert">{t('admin.dash.fail')} <button className="btn btn-ghost" onClick={state.reload}>{t('common.retry')}</button></p>;
+  if (isEmpty && isEmpty(state.data)) return <p className="muted">{empty}</p>;
+  return children(state.data);
+}
+
 export function Dashboard() {
-  const { t, money } = useSettings();
+  const { t, lang, money } = useSettings();
+  const { can } = useAdmin();
   const state = useAsync(dashboard, []);
+  const [from, to] = useMemo(() => { const e = new Date(); return [isoDay(new Date(e.getTime() - 29 * 86400000)), isoDay(e)]; }, []);
+  const canReports = can('reports.view');
+  const canProducts = can('products.view') || can('products.update') || can('products.create');
+  const report = useAsync(() => (canReports ? adminReport(from, to, 'day') : Promise.resolve(null)), [canReports, from, to]);
+  const products = useAsync(() => (canProducts ? adminProducts() : Promise.resolve(null)), [canProducts]);
+  const recent = useAsync(() => adminOrders({}, 0), []);
+  const fmt = (d) => new Date(d).toLocaleString(lang === 'ar' ? 'ar-MA-u-nu-latn' : 'fr-MA', { dateStyle: 'short', timeStyle: 'short' });
+  const reloadAll = () => { state.reload(); report.reload(); products.reload(); recent.reload(); };
+  const kpi = reportKpis(report.data);
+  const att = useMemo(() => (products.data ? productAttention(products.data) : null), [products.data]);
+  const days = useMemo(() => (report.data ? fillDays(report.data.by_period, from, to) : []), [report.data, from, to]);
   return (
     <>
-      <h1>{t('admin.nav.dashboard')}</h1>
+      <div className="row"><h1>{t('admin.nav.dashboard')}</h1><button type="button" className="btn btn-ghost" onClick={reloadAll} disabled={state.loading || recent.loading}>{t('admin.dash.refresh')}</button></div>
       <Async state={state}>
         {(d) => (
           <>
             <div className="stats">
-              {[['today', d.orders_today], ['pending', d.pending], ['revenue', money(d.delivered_revenue)], ['returns', d.open_returns ?? 0], ['published', d.published_products], ['unavailable', d.unavailable_products]]
-                .map(([k, v]) => <div className="stat" key={k}><strong>{v}</strong><span>{t(`admin.dash.${k}`)}</span></div>)}
+              <Link className="stat" to="/admin/orders"><strong>{d.orders_today}</strong><span>{t('admin.dash.ordersToday')}</span></Link>
+              <Link className={`stat${d.pending > 0 ? ' warn' : ''}`} to="/admin/orders"><strong>{d.pending}</strong><span>{t('admin.dash.pendingNow')}</span></Link>
+              <div className="stat"><strong>{money(d.delivered_revenue)}</strong><span>{t('admin.dash.revenue')}</span></div>
+              <Link className={`stat${(d.open_returns ?? 0) > 0 ? ' warn' : ''}`} to="/admin/returns"><strong>{d.open_returns ?? 0}</strong><span>{t('admin.dash.returns')}</span></Link>
+              <div className="stat"><strong>{d.published_products}</strong><span>{t('admin.dash.published')}</span></div>
+              <div className={`stat${d.unavailable_products > 0 ? ' warn' : ''}`}><strong>{d.unavailable_products}</strong><span>{t('admin.dash.unavailable')}</span></div>
             </div>
+
+            {canReports && (
+              <section aria-label={t('admin.dash.period30')}>
+                <h2>{t('admin.dash.period30')}</h2>
+                <Block state={report}>
+                  {() => (kpi && (
+                    <>
+                      <div className="stats">
+                        <div className="stat"><strong>{money(kpi.salesAmount)}</strong><span>{t('admin.dash.sales30')} · {kpi.salesCount}</span></div>
+                        <div className="stat"><strong>{kpi.orders}</strong><span>{t('admin.dash.orders30')}</span></div>
+                        <div className="stat"><strong>{kpi.average == null ? '—' : money(kpi.average)}</strong><span>{t('admin.dash.avg')}</span></div>
+                      </div>
+                      <h3>{t('admin.dash.chart')}</h3>
+                      <p className="muted">{kpi.salesAmount > 0 ? t('admin.dash.chartNote') : t('admin.dash.noSales')}</p>
+                      {kpi.orders > 0 && <MiniBars rows={days} label={t('admin.dash.chart')} />}
+                    </>
+                  ))}
+                </Block>
+              </section>
+            )}
+
+            <div className="dash-cols">
+              <section aria-label={t('admin.dash.attention')}>
+                <h2>{t('admin.dash.attention')}</h2>
+                {canProducts ? (
+                  <Block state={products}>
+                    {() => (att && (att.soldOut.length + att.partial.length === 0 ? <p className="muted">{t('admin.dash.attentionNone')}</p> : (
+                      <ul className="attn-list">
+                        {att.soldOut.slice(0, 8).map((p) => <li key={p.id}><Link to={`/admin/products/${p.id}`}>{lang === 'fr' ? p.name_fr : p.name_ar}</Link><span className="pill st-cancelled">{t('admin.prod.soldoutTag')}</span></li>)}
+                        {att.partial.slice(0, 8).map((p) => <li key={p.id}><Link to={`/admin/products/${p.id}`}>{lang === 'fr' ? p.name_fr : p.name_ar}</Link><span className="pill">{t('admin.prod.partialTag')}</span></li>)}
+                      </ul>
+                    )))}
+                  </Block>
+                ) : <p className="muted">{t('admin.dash.attentionNone')}</p>}
+                <small className="hint">{t('admin.dash.stockNote')}</small>
+              </section>
+
+              <section aria-label={t('admin.dash.recent')}>
+                <div className="row-head"><h2>{t('admin.dash.recent')}</h2><Link className="btn btn-ghost" to="/admin/orders">{t('admin.dash.viewAll')}</Link></div>
+                <Block state={recent} empty={t('admin.dash.recentEmpty')} isEmpty={(r) => r.rows.length === 0}>
+                  {(r) => (
+                    <ul className="attn-list">
+                      {r.rows.slice(0, 5).map((o) => (
+                        <li key={o.id}><Link to={`/admin/orders/${o.id}`} dir="ltr">#{o.order_number}</Link><span className="muted">{o.city} · {money(o.total)} · {fmt(o.created_at)}</span><span className={`pill st-${o.status}`}>{t(`status.${o.status}`)}</span></li>
+                      ))}
+                    </ul>
+                  )}
+                </Block>
+              </section>
+            </div>
+
             <h2>{t('admin.dash.byStatus')}</h2>
             <ul className="status-list">{ORDER_STATUSES.map((s) => <li key={s}><span>{t(`status.${s}`)}</span><strong>{d.by_status?.[s] || 0}</strong></li>)}</ul>
           </>
@@ -144,9 +224,10 @@ export function Orders() {
           </div>
         )}
       </form>
-      <Async state={state} empty={t('admin.orders.empty')} isEmpty={(d) => d.rows.length === 0}>
+      <Async state={state} empty={advActive || q || filters.status ? t('admin.orders.noMatch') : t('admin.orders.empty')} isEmpty={(d) => d.rows.length === 0}>
         {({ rows: d, total }) => (
           <>
+          <p className="muted result-count" aria-live="polite">{total} {t('admin.orders.results')}</p>
           <div className="table-wrap"><table className="cards">
             <thead><tr><th>{t('admin.orders.number')}</th><th>{t('admin.orders.customer')}</th><th>{t('checkout.city')}</th><th>{t('checkout.total')}</th><th>{t('admin.orders.date')}</th><th></th></tr></thead>
             <tbody>{d.map((o) => (

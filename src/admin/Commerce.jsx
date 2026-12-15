@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { useAsync } from '../lib/hooks.js';
 import { Async, Field } from '../components/ui.jsx';
+import MiniBars from './MiniBars.jsx';
+import { fillDays } from '../lib/adminStats.js';
 import { errorKey } from '../lib/supabase.js';
 import { ORDER_STATUSES } from '../lib/shop.js';
 import { adminCoupons, adminReport, deleteCoupon, saveCoupon } from '../services/admin.js';
@@ -101,7 +103,6 @@ export function Reports() {
       <p className="muted"><strong>{t('admin.rep.notProfit')}</strong></p>
       <Async state={state}>
         {(r) => {
-          const maxP = Math.max(1, ...r.by_period.map((d) => d.orders));
           return (
             <>
               <h2>{t('admin.rep.ordersBlock')}</h2>
@@ -146,10 +147,7 @@ export function Reports() {
                 <tbody>{r.by_city.map((c, i) => <tr key={i}><td>{c.city}</td><td>{c.orders}</td><td>{money(c.sales)}</td></tr>)}</tbody>
               </table></div>
               <h2>{t('admin.rep.period')}</h2>
-              <div className="bars">{r.by_period.map((d) => (
-                <div className="bar-row" key={d.period}><span dir="ltr">{d.period}</span>
-                  <span className="bar-fill" style={{ width: `${(d.orders / maxP) * 100}%` }} role="img" aria-label={`${d.orders}`} />
-                  <span>{d.orders} · {money(d.sales)}</span></div>))}</div>
+              <MiniBars rows={range.group === 'day' ? fillDays(r.by_period, range.from, range.to) : r.by_period} label={t('admin.rep.period')} />
             </>
           );
         }}

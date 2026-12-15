@@ -2,7 +2,8 @@
 // database functions decide what is allowed — nothing here is trusted by the server.
 import { BUCKET, supabase } from '../lib/supabase.js';
 import { slugify } from '../lib/shop.js';
-import { prepareImage } from '../lib/image.js';
+import { optimizeImage, prepareImage } from '../lib/image.js';
+import { IMAGE_MAX_INPUT_BYTES } from '../lib/imagePlan.js';
 
 const ok = ({ data, error }) => { if (error) throw error; return data; };
 
@@ -40,11 +41,35 @@ export async function adminProduct(id) {
 }
 
 export const ALLOWED_IMAGES = ['image/jpeg', 'image/png', 'image/webp'];
-export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+export const MAX_IMAGE_BYTES = IMAGE_MAX_INPUT_BYTES;   // raw file limit: files are compressed in the browser, the bucket's own 5 MB limit applies to the result
+
+// Upload one object to Storage with REAL byte progress (supabase-js does not expose it). Same endpoint, headers and
+// cache-control as supabase.storage.upload; the bucket policies still decide whether the user may write.
+async function uploadProductObject(path, file, onBytes) {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) throw new Error('forbidden');
+  await new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${import.meta.env.VITE_SUPABASE_URL}/storage/v1/object/${BUCKET}/${path}`);
+    xhr.setRequestHeader('Authorization', `Bearer ${session.access_token}`);
+    xhr.setRequestHeader('apikey', import.meta.env.VITE_SUPABASE_ANON_KEY);
+    xhr.setRequestHeader('Content-Type', file.type);
+    xhr.setRequestHeader('Cache-Control', 'max-age=31536000');
+    xhr.setRequestHeader('x-upsert', 'false');
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onBytes?.(e.loaded); };
+    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(xhr.status === 401 || xhr.status === 403 ? 'forbidden' : 'upload_failed')));
+    xhr.onerror = () => reject(new Error('network'));
+    xhr.send(file);
+  });
+}
+const IMG_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
 // Saves product, variants and images. These are separate requests (not one DB
 // transaction): if one step fails the earlier steps stay saved and the error is shown.
-export async function saveProduct({ product, variants, removedVariantIds, images, removedImages }) {
+// Images: new files are prepared first (already optimised in the form; compressed here only if a caller skipped that), then uploaded;
+// removed images are deleted LAST (row first, then the file) so a failed upload never leaves a product without its old photo.
+// onProgress({ loaded, total }) reports uploaded bytes.
+export async function saveProduct({ product, variants, removedVariantIds, images, removedImages, onProgress }) {
   const row = {
     category_id: product.category_id || null,
     name_ar: product.name_ar.trim(), name_fr: product.name_fr.trim(),
@@ -55,6 +80,14 @@ export async function saveProduct({ product, variants, removedVariantIds, images
     sale_starts_at: product.sale_starts_at ? new Date(product.sale_starts_at).toISOString() : null,
     sale_ends_at: product.sale_ends_at ? new Date(product.sale_ends_at).toISOString() : null,
   };
+
+  // Prepare every new file BEFORE touching the database: an invalid image then aborts the save with nothing written.
+  const files = new Map();
+  for (const im of images) {
+    if (im.id) continue;
+    files.set(im, im.optimized ? im.file : (await optimizeImage(im.file)).file);
+  }
+
   let id = product.id;
   if (id) await supabase.from('products').update(row).eq('id', id).then(ok);
   else {
@@ -73,26 +106,43 @@ export async function saveProduct({ product, variants, removedVariantIds, images
     else await supabase.from('product_variants').insert(vr).then(ok);
   }
 
-  if (removedImages.length) {
-    await supabase.storage.from(BUCKET).remove(removedImages.map((r) => r.path));
-    await supabase.from('product_images').delete().in('id', removedImages.map((r) => r.id)).then(ok);
-  }
+  const total = [...files.values()].reduce((n, f) => n + f.size, 0);
+  let done = 0;
   for (const [i, im] of images.entries()) {
     if (im.id) { await supabase.from('product_images').update({ sort_order: i, color: im.color || null }).eq('id', im.id).then(ok); continue; }
-    const file = await prepareImage(im.file);   // max 1600px WebP; original kept if conversion fails or is larger
-    const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[file.type];
-    const path = `${id}/${crypto.randomUUID()}.${ext}`;
-    const up = await supabase.storage.from(BUCKET).upload(path, file, { contentType: file.type, cacheControl: '31536000' });
-    if (up.error) throw up.error;
-    await supabase.from('product_images').insert({ product_id: id, path, alt: row.name_fr, sort_order: i, color: im.color || null }).then(ok);
+    const file = files.get(im);
+    const path = `${id}/${crypto.randomUUID()}.${IMG_EXT[file.type]}`;
+    await uploadProductObject(path, file, (loaded) => onProgress?.({ loaded: done + loaded, total }));
+    done += file.size; onProgress?.({ loaded: done, total });
+    try {
+      await supabase.from('product_images').insert({ product_id: id, path, alt: row.name_fr, sort_order: i, color: im.color || null }).then(ok);
+    } catch (e) {
+      await supabase.storage.from(BUCKET).remove([path]).catch(() => {});   // no orphan file when the row could not be saved
+      throw e;
+    }
+  }
+
+  if (removedImages.length) {
+    await supabase.from('product_images').delete().in('id', removedImages.map((r) => r.id)).then(ok);
+    await supabase.storage.from(BUCKET).remove(removedImages.map((r) => r.path)).catch(() => {});   // after the rows are gone: worst case a stray file, never a broken link
   }
   return id;
 }
 
+// Quick toggles from the product list. Only these two flags can be changed this way (RLS still checks products.update).
+export function setProductFlags(id, patch) {
+  const row = {};
+  if ('is_published' in patch) row.is_published = !!patch.is_published;
+  if ('is_available' in patch) row.is_available = !!patch.is_available;
+  if (Object.keys(row).length === 0) throw new Error('invalid');
+  return supabase.from('products').update(row).eq('id', id).then(ok);
+}
+
 export async function deleteProduct(id) {
   const imgs = await supabase.from('product_images').select('path').eq('product_id', id).then(ok);
-  if (imgs.length) await supabase.storage.from(BUCKET).remove(imgs.map((i) => i.path));
-  return supabase.from('products').delete().eq('id', id).then(ok);
+  const res = await supabase.from('products').delete().eq('id', id).then(ok);           // rows first: if this fails the photos are untouched
+  if (imgs.length) await supabase.storage.from(BUCKET).remove(imgs.map((i) => i.path)).catch(() => {});
+  return res;
 }
 
 // ---- orders ----
