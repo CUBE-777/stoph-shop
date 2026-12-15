@@ -7,6 +7,9 @@ import { IconPipette } from '../components/Icons.jsx';
 import ColorPickerDialog from './ColorPicker.jsx';
 import ColorsEditor from './ColorsEditor.jsx';
 import ImageStats from './ImageStats.jsx';
+import ImageFrameDialog from './ImageFrame.jsx';
+import FitImage from '../components/FitImage.jsx';
+import { isDefaultFrame, normFrame } from '../lib/framing.js';
 import { optimizeImage } from '../lib/image.js';
 import { IMAGE_MAX_INPUT_BYTES, classifyImageType } from '../lib/imagePlan.js';
 import { filterProducts, productAttention } from '../lib/adminStats.js';
@@ -184,6 +187,8 @@ function FormBody({ initial }) {
     }
   };
   const onFiles = (e) => { addFiles(e.target.files); e.target.value = ''; };
+  const [framing, setFraming] = useState(null);           // index of the photo being framed
+  const applyFrame = (f) => { setImages((cur) => cur.map((x, j) => (j === framing ? { ...x, focus_x: f.x, focus_y: f.y, zoom: f.zoom } : x))); setFraming(null); };
   const setImgColor = (i, color) => setImages(images.map((x, j) => (j === i ? { ...x, color: color || null } : x)));
 
   // grouped editor: variants change as a whole; ids that disappeared are deleted in the database on save
@@ -291,7 +296,7 @@ function FormBody({ initial }) {
         <ul className="img-list">
           {images.map((im, i) => (
             <li key={im.id || im.key || im.preview}>
-              <img src={im.preview || imageUrl(im.path)} alt="" />
+              <FitImage className="img-fit" src={im.preview || imageUrl(im.path)} frame={im} />
               <ImageStats im={im} />
               {colorChoices.length > 0 && (
                 <select className="img-color" aria-label={t('admin.cv.imgColor')} value={optKey(im.color)} onChange={(e) => setImgColor(i, e.target.value)}>
@@ -300,6 +305,7 @@ function FormBody({ initial }) {
                 </select>
               )}
               <div>
+                <button type="button" className="btn btn-ghost" onClick={() => setFraming(i)} disabled={!!im.processing}>{t('admin.fr.adjust')}{isDefaultFrame(im) ? '' : ' •'}</button>
                 <button type="button" className="btn btn-ghost" onClick={() => move(i, -1)} disabled={i === 0}>{t('admin.images.up')}</button>
                 <button type="button" className="btn btn-ghost" onClick={() => move(i, 1)} disabled={i === images.length - 1}>{t('admin.images.down')}</button>
                 <button type="button" className="btn btn-ghost" onClick={() => delImg(i)}>{t('common.delete')}</button>
@@ -311,6 +317,7 @@ function FormBody({ initial }) {
         {imgErrs.length > 0 && <ul className="bad img-errs" role="alert">{imgErrs.map((m, i) => <li key={i}>{m}</li>)}</ul>}
       </fieldset>
 
+      {framing !== null && images[framing] && <ImageFrameDialog src={images[framing].preview || imageUrl(images[framing].path)} value={normFrame(images[framing])} onApply={applyFrame} onClose={() => setFraming(null)} />}
       {dialog && <ColorPickerDialog images={dialog.images} initial={dialog.initial} onApply={applyColor} onClose={() => setPicker(null)} />}
 
       {msg && <p className={msg.type === 'bad' ? 'bad' : 'ok'} role="alert">{msg.text}</p>}

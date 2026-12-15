@@ -125,7 +125,7 @@ export function ProductImage({ product, size = 'card', image, priority = false }
   const img = image || product.product_images?.[0];
   useEffect(() => { setBroken(false); }, [img?.path]);
   if (!img || broken) return <div className={`img-ph img-${size}`}><IconBag width={28} height={28} /><span>{t('product.noImage')}</span></div>;
-  return <FitImage className={`img-${size}`} src={imageUrl(img.path)} alt={img.alt || loc(product, 'name')} lazy={!priority} priority={priority} onError={() => setBroken(true)} />;
+  return <FitImage className={`img-${size}`} src={imageUrl(img.path)} alt={img.alt || loc(product, 'name')} frame={img} lazy={!priority} priority={priority} onError={() => setBroken(true)} />;
 }
 
 export function Price({ product, large = false }) {
@@ -174,7 +174,7 @@ export function ProductCard({ product, index, priority = false }) {
       <div className="card-media">
         <Link to={to(hoverColor)} className="card-link" tabIndex={-1} aria-hidden="true">
           <ProductImage product={product} image={shown || undefined} priority={priority} />
-          {CAN_HOVER && !shown && second && !secondBroken && <FitImage className="img-card img-alt" src={imageUrl(second.path)} lazy onError={() => setSecondBroken(true)} />}
+          {CAN_HOVER && !shown && second && !secondBroken && <FitImage className="img-card img-alt" src={imageUrl(second.path)} frame={second} lazy onError={() => setSecondBroken(true)} />}
         </Link>
         {!available && <span className="badge badge-off">{t('product.unavailable')}</span>}
         {available && isOnSale(product) && <span className="badge badge-corner">−{discountPercent(product)}%</span>}

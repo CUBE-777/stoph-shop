@@ -2,8 +2,8 @@ import { supabase } from '../lib/supabase.js';
 import { bannerEligible, carouselSettings, normalizeFreeShipping, saleActive, sortBanners } from '../lib/shop.js';
 
 // Listing cards need far fewer columns than the detail page (no descriptions): smaller payloads.
-const CARD_SELECT = 'id, slug, name_ar, name_fr, price, sale_price, sale_starts_at, sale_ends_at, is_available, is_featured, created_at, product_images(path, alt, sort_order, color), product_variants(id, is_available, color, sort_order)';
-const PRODUCT_SELECT = '*, product_images(path, alt, sort_order, color), product_variants(*), categories(slug, name_ar, name_fr)';
+const CARD_SELECT = 'id, slug, name_ar, name_fr, price, sale_price, sale_starts_at, sale_ends_at, is_available, is_featured, created_at, product_images(path, alt, sort_order, color, focus_x, focus_y, zoom), product_variants(id, is_available, color, sort_order)';
+const PRODUCT_SELECT = '*, product_images(path, alt, sort_order, color, focus_x, focus_y, zoom), product_variants(*), categories(slug, name_ar, name_fr)';
 const sortChildren = (p) => ({
   ...p,
   product_images: [...(p.product_images || [])].sort((a, b) => a.sort_order - b.sort_order),

@@ -6,6 +6,7 @@ import { storefront } from './storefront.js';
 import { redesign } from './redesign.js';
 import { variantsText } from './variants.js';
 import { polish } from './polish.js';
+import { framing } from './framing.js';
 import { admin2 } from './admin2.js';
 
 const base = {
@@ -173,6 +174,6 @@ const base = {
 };
 
 export const dictionary = {
-  ar: { ...base.ar, ...phase2.ar, ...phase3.ar, ...storefront.ar, ...redesign.ar, ...variantsText.ar, ...polish.ar, ...admin2.ar, ...phase4.ar },
-  fr: { ...base.fr, ...phase2.fr, ...phase3.fr, ...storefront.fr, ...redesign.fr, ...variantsText.fr, ...polish.fr, ...admin2.fr, ...phase4.fr },
+  ar: { ...base.ar, ...phase2.ar, ...phase3.ar, ...storefront.ar, ...redesign.ar, ...variantsText.ar, ...polish.ar, ...admin2.ar, ...phase4.ar, ...framing.ar },
+  fr: { ...base.fr, ...phase2.fr, ...phase3.fr, ...storefront.fr, ...redesign.fr, ...variantsText.fr, ...polish.fr, ...admin2.fr, ...phase4.fr, ...framing.fr },
 };

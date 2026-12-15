@@ -21,7 +21,7 @@ export function CartLines({ editable = true }) {
         const variant = it[`variant_${lang}`] || it.variant_ar;
         return (
           <li key={key} className={`line${it.unavailable ? ' line-off' : ''}`}>
-            {it.image ? <FitImage src={imageUrl(it.image)} className="line-img" blur={8} lazy /> : <div className="img-ph line-img"><IconBag width={22} height={22} /></div>}
+            {it.image ? <FitImage src={imageUrl(it.image)} frame={it.frame} className="line-img" lazy /> : <div className="img-ph line-img"><IconBag width={22} height={22} /></div>}
             <div className="line-body">
               <Link to={`/products/${it.slug}`}><strong>{name}</strong></Link>
               {variant && <span className="line-variant">{variant}</span>}

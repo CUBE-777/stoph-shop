@@ -1,30 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
+import { frameStyle } from '../lib/framing.js';
 
-// Photo inside a fixed frame. A picture whose shape matches the frame simply fills it. A picture that does NOT match
-// (tall, wide, panoramic) is shown whole, and the empty rest of the frame is filled with a blurred, enlarged copy of the
-// same picture, as on the big marketplaces. The blurred copy is only added when needed (one extra decode, same cached file).
+// Photo inside a fixed frame. The photo ALWAYS fills the whole frame (object-fit: cover), whatever its own shape.
+// `frame` (a product_images row, or { x, y, zoom }) says which part stays visible: focus point + zoom, set per photo by the admin.
 // The frame size comes from the parent's CSS (className); this component only fills it.
-export default function FitImage({ src, alt = '', className = '', imgClass = '', blur = 18, lazy = false, priority = false, onError, draggable }) {
-  const box = useRef(null), img = useRef(null), last = useRef(src);
-  const [st, setSt] = useState({ loaded: false, mismatch: false });
+export default function FitImage({ src, alt = '', className = '', imgClass = '', frame, lazy = false, priority = false, onError, draggable }) {
+  const img = useRef(null), last = useRef(src);
+  const [loaded, setLoaded] = useState(false);
 
-  const measure = () => {
-    const el = img.current, b = box.current;
-    if (!el || !b || !el.naturalWidth || !el.naturalHeight) return;
-    const bw = b.clientWidth, bh = b.clientHeight;
-    const mismatch = bw > 0 && bh > 0 ? Math.abs(el.naturalWidth / el.naturalHeight / (bw / bh) - 1) > 0.06 : false;
-    setSt({ loaded: true, mismatch });
-  };
   useEffect(() => {
-    if (last.current !== src) { last.current = src; setSt({ loaded: false, mismatch: false }); }
-    if (img.current?.complete && img.current.naturalWidth) measure();   // already cached: the load event may have fired before we listened
-  }, [src]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (last.current !== src) { last.current = src; setLoaded(false); }
+    if (img.current?.complete && img.current.naturalWidth) setLoaded(true);   // already cached: the load event may have fired before we listened
+  }, [src]);
 
   return (
-    <span ref={box} className={`fit${st.loaded ? ' is-loaded' : ''}${st.mismatch ? ' is-mismatch' : ''}${className ? ` ${className}` : ''}`} style={{ '--fit-blur': `${blur}px` }}>
-      {st.mismatch && <img className="fit-bg" src={src} alt="" aria-hidden="true" decoding="async" draggable={false} />}
-      <img ref={img} className={`fit-fg${imgClass ? ` ${imgClass}` : ''}`} src={src} alt={alt} decoding="async" loading={lazy ? 'lazy' : undefined}
-        fetchpriority={priority ? 'high' : undefined} draggable={draggable} onLoad={measure} onError={onError} />
+    <span className={`fit${loaded ? ' is-loaded' : ''}${className ? ` ${className}` : ''}`}>
+      <img ref={img} className={`fit-fg${imgClass ? ` ${imgClass}` : ''}`} src={src} alt={alt} style={frameStyle(frame)} decoding="async" loading={lazy ? 'lazy' : undefined}
+        fetchpriority={priority ? 'high' : undefined} draggable={draggable} onLoad={() => setLoaded(true)} onError={onError} />
     </span>
   );
 }

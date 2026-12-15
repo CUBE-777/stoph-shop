@@ -4,6 +4,7 @@ import { BUCKET, supabase } from '../lib/supabase.js';
 import { slugify } from '../lib/shop.js';
 import { optimizeImage, prepareImage } from '../lib/image.js';
 import { IMAGE_MAX_INPUT_BYTES } from '../lib/imagePlan.js';
+import { frameToRow } from '../lib/framing.js';
 
 const ok = ({ data, error }) => { if (error) throw error; return data; };
 
@@ -109,13 +110,13 @@ export async function saveProduct({ product, variants, removedVariantIds, images
   const total = [...files.values()].reduce((n, f) => n + f.size, 0);
   let done = 0;
   for (const [i, im] of images.entries()) {
-    if (im.id) { await supabase.from('product_images').update({ sort_order: i, color: im.color || null }).eq('id', im.id).then(ok); continue; }
+    if (im.id) { await supabase.from('product_images').update({ sort_order: i, color: im.color || null, ...frameToRow(im) }).eq('id', im.id).then(ok); continue; }
     const file = files.get(im);
     const path = `${id}/${crypto.randomUUID()}.${IMG_EXT[file.type]}`;
     await uploadProductObject(path, file, (loaded) => onProgress?.({ loaded: done + loaded, total }));
     done += file.size; onProgress?.({ loaded: done, total });
     try {
-      await supabase.from('product_images').insert({ product_id: id, path, alt: row.name_fr, sort_order: i, color: im.color || null }).then(ok);
+      await supabase.from('product_images').insert({ product_id: id, path, alt: row.name_fr, sort_order: i, color: im.color || null, ...frameToRow(im) }).then(ok);
     } catch (e) {
       await supabase.storage.from(BUCKET).remove([path]).catch(() => {});   // no orphan file when the row could not be saved
       throw e;

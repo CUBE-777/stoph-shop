@@ -7,6 +7,7 @@ import HeroCarousel from '../components/HeroCarousel.jsx';
 import { IconArrow, IconBox, IconPhone, IconTruck, Khatim } from '../components/Icons.jsx';
 import { CAROUSEL_DEFAULTS, unitPrice } from '../lib/shop.js';
 import { imageUrl } from '../lib/supabase.js';
+import { frameStyle } from '../lib/framing.js';
 import { usePageMeta } from '../lib/meta.js';
 import { useReveal } from '../lib/motion.js';
 
@@ -28,7 +29,7 @@ function FallbackHero({ products }) {
           ? <LogoMark size={132} inverse />
           : shots.map((p, k) => (
             <Link key={p.id} to={`/products/${p.slug}`} className={`hf-shot hf-shot-${k + 1}`} aria-label={loc(p, 'name')}>
-              <img src={imageUrl(p.product_images[0].path)} alt="" width="360" height="450" decoding="async" loading={k === 0 ? 'eager' : 'lazy'} fetchpriority={k === 0 ? 'high' : 'auto'} />
+              <img src={imageUrl(p.product_images[0].path)} style={frameStyle(p.product_images[0])} alt="" width="360" height="450" decoding="async" loading={k === 0 ? 'eager' : 'lazy'} fetchpriority={k === 0 ? 'high' : 'auto'} />
               {k === 0 && <span className="hf-tag">{money(unitPrice(p))}</span>}
             </Link>
           ))}

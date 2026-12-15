@@ -10,6 +10,7 @@ import VariantPicker from '../components/VariantPicker.jsx';
 import FitImage from '../components/FitImage.jsx';
 import { IconBag, IconBox, IconCheck, IconChevron, IconClose, IconMinus, IconPhone, IconPlus, IconTruck, IconZoom } from '../components/Icons.jsx';
 import { imageUrl } from '../lib/supabase.js';
+import { normFrame } from '../lib/framing.js';
 import { usePageMeta } from '../lib/meta.js';
 import { scrollBehavior } from '../lib/motion.js';
 import { MAX_QTY, productAvailability, slideIndex, swipeDirection, unitPrice } from '../lib/shop.js';
@@ -96,7 +97,7 @@ function Gallery({ images, name }) {
           onClick={() => { if (dragged.current) { dragged.current = false; return; } setZoom(true); }}>
           {broken
             ? <span className="img-ph img-main"><IconBag width={40} height={40} /></span>
-            : <FitImage key={images[i].path} className="img-main g-img" blur={26} src={imageUrl(images[i].path)} alt={images[i].alt || name} priority={i === 0} draggable={false} onError={() => setBroken(true)} />}
+            : <FitImage key={images[i].path} className="img-main g-img" frame={images[i]} src={imageUrl(images[i].path)} alt={images[i].alt || name} priority={i === 0} draggable={false} onError={() => setBroken(true)} />}
           <span className="g-zoom" aria-hidden="true"><IconZoom width={20} height={20} /></span>
         </button>
         {n > 1 && (
@@ -111,7 +112,7 @@ function Gallery({ images, name }) {
         <ul className="thumbs">
           {images.map((im, k) => (
             <li key={im.path}><button type="button" className={k === i ? 'active' : ''} onClick={() => pick(k)} aria-label={`${t('gallery.show')} ${k + 1}`} aria-current={k === i ? 'true' : undefined}>
-              <FitImage src={imageUrl(im.path)} blur={6} lazy /></button></li>
+              <FitImage src={imageUrl(im.path)} frame={im} lazy /></button></li>
           ))}
         </ul>
       )}
@@ -183,7 +184,7 @@ function Detail({ product: p }) {
       productId: p.id, variantId: variant?.id || null, qty, price: unitPrice(p), slug: p.slug,
       name_ar: p.name_ar, name_fr: p.name_fr,
       variant_ar: variant?.label_ar || null, variant_fr: variant?.label_fr || null,
-      image: images[0]?.path || null,
+      image: images[0]?.path || null, frame: images[0] ? normFrame(images[0]) : null,
     });
     setAdded(true); setFlash(true);
   };
