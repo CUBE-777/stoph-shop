@@ -4,7 +4,8 @@ import { Link } from 'react-router-dom';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import { imageUrl } from '../lib/supabase.js';
-import { MAX_QTY, lineKey, lineTotal } from '../lib/shop.js';
+import { MAX_QTY, freeShippingStatus, lineKey, lineTotal } from '../lib/shop.js';
+import { FreeShippingNotice, useFreeShipping } from '../components/FreeShipping.jsx';
 import { StateView } from '../components/ui.jsx';
 import { IconArrow, IconBag, IconMinus, IconPlus, IconTrash } from '../components/Icons.jsx';
 import FitImage from '../components/FitImage.jsx';
@@ -50,6 +51,7 @@ export default function Cart() {
   const { t, money } = useSettings();
   const { items, subtotal, refresh, priceChanged, hasUnavailable, clear, count } = useCart();
   const [confirmClear, setConfirmClear] = useState(false);
+  const fsFree = freeShippingStatus(useFreeShipping(), subtotal).free;
   useEffect(() => { refresh().catch(() => {}); /* eslint-disable-next-line */ }, []);
   if (items.length === 0) {
     return (
@@ -72,7 +74,8 @@ export default function Cart() {
         <CartLines />
         <div className="summary summary-sticky">
           <p className="row"><span>{t('cart.subtotal')}</span><strong className="summary-total">{money(subtotal)}</strong></p>
-          <p className="muted summary-note">{t('cart.shippingNote')}</p>
+          <FreeShippingNotice amount={subtotal} />
+          {!fsFree && <p className="muted summary-note">{t('cart.shippingNote')}</p>}
           {hasUnavailable && <p className="bad" role="alert">{t('cart.unavailableLine')}</p>}
           {hasUnavailable
             ? <button type="button" className="btn btn-primary btn-lg btn-block" disabled>{t('cart.checkout')}</button>

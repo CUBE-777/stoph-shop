@@ -228,6 +228,9 @@ export async function saveShipping(r) {
   return supabase.from('shipping_rates').insert({ city: r.city.trim(), fee, is_active: true }).then(ok);
 }
 export const deleteShipping = (id) => supabase.from('shipping_rates').delete().eq('id', id).eq('is_default', false).then(ok);
+// Free delivery: read/write go through two SQL functions (migration 14); the table behind them stays closed to the browser.
+export const adminFreeShipping = () => supabase.rpc('get_free_shipping').then(ok);
+export const saveFreeShipping = (mode, min) => supabase.rpc('set_free_shipping', { p_mode: mode, p_min: mode === 'min' ? Number(String(min).replace(',', '.')) : null }).then(ok);
 export const isOwner = () => supabase.rpc('is_owner').then(ok);
 
 // ---- Phase 3: cancellations & returns (all writes through server functions) ----

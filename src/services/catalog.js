@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase.js';
-import { bannerEligible, carouselSettings, saleActive, sortBanners } from '../lib/shop.js';
+import { bannerEligible, carouselSettings, normalizeFreeShipping, saleActive, sortBanners } from '../lib/shop.js';
 
 // Listing cards need far fewer columns than the detail page (no descriptions): smaller payloads.
 const CARD_SELECT = 'id, slug, name_ar, name_fr, price, sale_price, sale_starts_at, sale_ends_at, is_available, is_featured, created_at, product_images(path, alt, sort_order, color), product_variants(id, is_available, color, sort_order)';
@@ -54,6 +54,17 @@ export async function getShippingRates() {
   const { data, error } = await supabase.from('shipping_rates').select('*').eq('is_active', true);
   fail(error);
   return data;
+}
+
+// Free-delivery configuration (mode + threshold). Cached for a minute so Cart, Checkout and the product page share ONE request;
+// a change made in /admin therefore reaches the shop within ~60 s with no redeploy. DISPLAY only: the server prices every order.
+// Any failure (e.g. migration 14 not applied yet) resolves to "off" for the UI; it never blocks shopping.
+let fsCache = null;
+export function getFreeShipping({ force = false } = {}) {
+  if (!force && fsCache && Date.now() - fsCache.at < 60000) return fsCache.promise;
+  const promise = supabase.rpc('get_free_shipping').then(({ data, error }) => (error ? normalizeFreeShipping(null) : normalizeFreeShipping(data)), () => normalizeFreeShipping(null));
+  fsCache = { at: Date.now(), promise };
+  return promise;
 }
 
 const cartPayload = (items) => items.map((i) => ({ product_id: i.productId, variant_id: i.variantId || null, quantity: i.qty }));

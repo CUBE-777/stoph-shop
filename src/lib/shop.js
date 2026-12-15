@@ -294,3 +294,40 @@ export function validateImageFile(file, maxBytes = 8 * 1024 * 1024) {
   if (file.size > maxBytes) return 'err.image_too_large';
   return null;
 }
+
+// ---- Free delivery (Phase 4) ------------------------------------------------------------------------------
+// DISPLAY + FORM VALIDATION ONLY. The real decision is made by the database (_price_order, migration 14) every time
+// an order is quoted or created; nothing computed here is ever sent to the server as a price or a fee.
+export const FREE_SHIPPING_MODES = ['off', 'all', 'min'];
+const round2 = (n) => Math.round(n * 100) / 100;
+
+// Whatever comes back (null, junk, a 'min' mode without a usable threshold) collapses to a safe, valid config.
+export function normalizeFreeShipping(raw) {
+  const mode = raw && FREE_SHIPPING_MODES.includes(raw.mode) ? raw.mode : 'off';
+  const min = Number(raw?.min);
+  if (mode === 'min') return Number.isFinite(min) && min > 0 ? { mode, min } : { mode: 'off', min: 0 };
+  return { mode, min: 0 };
+}
+
+// amount = what the customer pays for the goods (after sale prices and coupon), without delivery.
+export function freeShippingStatus(cfg, amount) {
+  const c = normalizeFreeShipping(cfg);
+  const a = Math.max(0, Number(amount) || 0);
+  if (c.mode === 'all') return { mode: 'all', min: 0, free: true, remaining: 0, progress: 1 };
+  if (c.mode === 'min') {
+    const free = a >= c.min;
+    return { mode: 'min', min: c.min, free, remaining: free ? 0 : round2(c.min - a), progress: free ? 1 : Math.min(1, a / c.min) };
+  }
+  return { mode: 'off', min: 0, free: false, remaining: 0, progress: 0 };
+}
+
+export const FREE_SHIPPING_MAX = 1000000;
+// Returns an i18n error key, or null when the form values are acceptable (the server validates again).
+export function validateFreeShipping({ mode, min }) {
+  if (!FREE_SHIPPING_MODES.includes(mode)) return 'err.invalid_free_shipping';
+  if (mode !== 'min') return null;
+  const raw = String(min ?? '').trim().replace(',', '.');
+  if (!/^\d+(\.\d{1,2})?$/.test(raw)) return 'err.invalid_free_shipping';
+  const n = Number(raw);
+  return n > 0 && n <= FREE_SHIPPING_MAX ? null : 'err.invalid_free_shipping';
+}

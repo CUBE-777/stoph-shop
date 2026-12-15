@@ -16,6 +16,8 @@ import { ProductForm, ProductList } from './Products.jsx';
 import { CustomerDetail, Customers } from './Customers.jsx';
 import { Coupons, Reports } from './Commerce.jsx';
 import { Audit, Staff } from './Staff.jsx';
+import { InstallButton, PwaBanners, usePwa } from './Pwa.jsx';
+import { clearAdminCaches } from '../lib/pwa.js';
 
 const SEEN_KEY = 'stoph.admin.seen';
 
@@ -48,12 +50,13 @@ function Sidebar({ nav, newCount }) {
   );
 }
 
-function TopBar({ onSignOut }) {
+function TopBar({ onSignOut, pwa }) {
   const { t, lang, setLang, theme, setTheme } = useSettings();
   return (
     <header className="a-top" aria-label={t('admin.top.label')}>
       <Link to="/admin" className="a-brand a-brand-m"><Logo /></Link>
       <span className="a-spacer" />
+      <InstallButton pwa={pwa} />
       <Link className="btn btn-ghost btn-sm a-store" to="/"><IconExternal width={18} height={18} /><span>{t('admin.nav.store')}</span></Link>
       <button type="button" className="icon-btn" onClick={() => setLang(lang === 'ar' ? 'fr' : 'ar')} lang={lang === 'ar' ? 'fr' : 'ar'} aria-label={t('nav.langFull')}><IconGlobe /><span className="icon-txt">{t('nav.lang')}</span></button>
       <button type="button" className="icon-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={t('nav.theme')}>{theme === 'dark' ? <IconSun /> : <IconMoon />}</button>
@@ -174,6 +177,7 @@ export default function AdminApp() {
   const [gate, setGate] = useState(null);      // null = checking, 'ok' | 'challenge' | 'enroll'
   const [owner, setOwner] = useState(false);
   const [gateTick, setGateTick] = useState(0);
+  const pwa = usePwa();
 
   useEffect(() => {
     if (!isConfigured) return undefined;
@@ -200,7 +204,7 @@ export default function AdminApp() {
   const ordersLive = !!session && gate === 'ok' && (perms || []).includes('orders.view');
   const orders = useNewOrders(ordersLive);
 
-  const ctx = useMemo(() => ({ perms: perms || [], can: (p) => (perms || []).includes(p), userId: session?.user?.id || null, isOwner: owner }), [perms, session, owner]);
+  const ctx = useMemo(() => ({ perms: perms || [], can: (p) => (perms || []).includes(p), userId: session?.user?.id || null, isOwner: owner, pwa }), [perms, session, owner, pwa]);
 
   if (!isConfigured) return <main className="container main"><p className="state state-error">{t('setup.body')}</p></main>;
   if (session === undefined) return <p className="state" role="status">{t('admin.checking')}</p>;
@@ -218,6 +222,7 @@ export default function AdminApp() {
   }
 
   const can = ctx.can;
+  const doSignOut = async () => { await signOut(); clearAdminCaches(); };   // static-only caches, wiped anyway
   const nav = [
     ['', t('admin.nav.dashboard'), can('orders.view'), true],
     ['orders', t('admin.nav.orders'), can('orders.view')],
@@ -240,7 +245,8 @@ export default function AdminApp() {
       <div className="admin">
         <Sidebar nav={nav} newCount={orders.feed?.count || 0} />
         <div className="a-main">
-          <TopBar onSignOut={signOut} />
+          <TopBar onSignOut={doSignOut} pwa={pwa} />
+          <PwaBanners pwa={pwa} />
         {can('orders.view') && <NewOrdersBanner feed={orders.feed} dismiss={orders.dismiss} />}
         <main className="a-content" id="admin-main">
           <Routes>
@@ -266,7 +272,7 @@ export default function AdminApp() {
           </Routes>
         </main>
         </div>
-        <AdminBottomNav nav={nav} newCount={orders.feed?.count || 0} onSignOut={signOut} />
+        <AdminBottomNav nav={nav} newCount={orders.feed?.count || 0} onSignOut={doSignOut} />
       </div>
     </AdminContext.Provider>
   );

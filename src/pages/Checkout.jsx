@@ -5,7 +5,8 @@ import { useCart } from '../context/CartContext.jsx';
 import { useAsync } from '../lib/hooks.js';
 import { getShippingRates, placeOrder, quoteOrder } from '../services/catalog.js';
 import { errorKey } from '../lib/supabase.js';
-import { checkoutSignature, clearCheckoutToken, getCheckoutToken, normalizeCoupon, normalizePhone, pickShippingFee, toLatinDigits, validateCheckout } from '../lib/shop.js';
+import { FreeBadge, FreeShippingNotice, useFreeShipping } from '../components/FreeShipping.jsx';
+import { checkoutSignature, freeShippingStatus, clearCheckoutToken, getCheckoutToken, normalizeCoupon, normalizePhone, pickShippingFee, toLatinDigits, validateCheckout } from '../lib/shop.js';
 import { Field, StateView } from '../components/ui.jsx';
 import { IconBox, IconCheck, IconLock, IconPhone, IconTruck } from '../components/Icons.jsx';
 import { CartLines } from './Cart.jsx';
@@ -18,6 +19,7 @@ export default function Checkout() {
   const { items, subtotal, clear, refresh, hasUnavailable } = useCart();
   const navigate = useNavigate();
   const rates = useAsync(getShippingRates, []);
+  const fsCfg = useFreeShipping();
   const [form, setForm] = useState({ full_name: '', phone: '', city: '', address: '', notes: '' });
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState(null);
@@ -55,7 +57,9 @@ export default function Checkout() {
   if (items.length === 0) return <StateView kind="empty" title={t('checkout.emptyTitle')} actions={<Link className="btn btn-primary" to="/products">{t('home.cta')}</Link>}><p>{t('checkout.empty')}</p></StateView>;
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
-  const fee = rates.data ? pickShippingFee(rates.data, form.city) : null;
+  const goods = quote ? Number(quote.subtotal) - Number(quote.coupon_discount || 0) : subtotal;   // what is paid for the goods (server numbers once quoted)
+  const baseFee = rates.data ? pickShippingFee(rates.data, form.city) : null;
+  const fee = freeShippingStatus(fsCfg, goods).free ? 0 : baseFee;   // preview only until the server quote arrives
   const cities = (rates.data || []).filter((r) => !r.is_default).map((r) => r.city);
 
   const submit = async (e) => {
@@ -147,7 +151,9 @@ export default function Checkout() {
           {couponMsg && <p className={couponMsg.bad ? 'bad' : 'ok'} role="status">{t(couponMsg.key)}</p>}
           <p className="row"><span>{t('cart.subtotal')}</span><strong>{money(quote ? quote.subtotal : subtotal)}</strong></p>
           {quote?.coupon_discount > 0 && <p className="row ok"><span>{t('checkout.couponDiscount')} ({quote.coupon_code})</span><strong>−{money(quote.coupon_discount)}</strong></p>}
-          <p className="row"><span>{t('checkout.shipping')}</span><strong>{quote ? money(quote.shipping_fee) : fee == null ? t('checkout.shippingTbd') : money(fee)}</strong></p>
+          <p className="row"><span>{t('checkout.shipping')}</span>
+            <strong>{(quote ? quote.free_shipping : fee === 0) ? <span className="fs-line">{quote?.shipping_base > 0 && <s className="fs-old">{money(quote.shipping_base)}</s>}<FreeBadge />{money(0)}</span> : quote ? money(quote.shipping_fee) : fee == null ? t('checkout.shippingTbd') : money(fee)}</strong></p>
+          <FreeShippingNotice amount={goods} />
           <p className="row total"><span>{t('checkout.total')}</span><strong>{quoting ? '…' : quote ? money(quote.total) : money(fee == null ? subtotal : subtotal + fee)}</strong></p>
         </aside>
       </div>

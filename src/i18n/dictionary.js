@@ -1,6 +1,7 @@
 // All UI strings. Keys must exist in BOTH languages.
 import { phase2 } from './phase2.js';
 import { phase3 } from './phase3.js';
+import { phase4 } from './phase4.js';
 import { storefront } from './storefront.js';
 import { redesign } from './redesign.js';
 import { variantsText } from './variants.js';
@@ -172,6 +173,6 @@ const base = {
 };
 
 export const dictionary = {
-  ar: { ...base.ar, ...phase2.ar, ...phase3.ar, ...storefront.ar, ...redesign.ar, ...variantsText.ar, ...polish.ar, ...admin2.ar },
-  fr: { ...base.fr, ...phase2.fr, ...phase3.fr, ...storefront.fr, ...redesign.fr, ...variantsText.fr, ...polish.fr, ...admin2.fr },
+  ar: { ...base.ar, ...phase2.ar, ...phase3.ar, ...storefront.ar, ...redesign.ar, ...variantsText.ar, ...polish.ar, ...admin2.ar, ...phase4.ar },
+  fr: { ...base.fr, ...phase2.fr, ...phase3.fr, ...storefront.fr, ...redesign.fr, ...variantsText.fr, ...polish.fr, ...admin2.fr, ...phase4.fr },
 };

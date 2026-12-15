@@ -1,17 +1,19 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { useAsync } from '../lib/hooks.js';
 import { Async, Field, Logo } from '../components/ui.jsx';
 import { errorKey } from '../lib/supabase.js';
-import { GENERIC_STATUS_TARGETS, ORDER_STATUSES, whatsappMessage, whatsappUrl } from '../lib/shop.js';
+import { FREE_SHIPPING_MODES, GENERIC_STATUS_TARGETS, ORDER_STATUSES, validateFreeShipping, whatsappMessage, whatsappUrl } from '../lib/shop.js';
 import { CancelReturnPanel, OrderReturnsList, Pager } from './Returns.jsx';
 import MiniBars from './MiniBars.jsx';
 import { fillDays, productAttention, reportKpis } from '../lib/adminStats.js';
 import { useAdmin } from './context.js';
+import { getFreeShipping } from '../services/catalog.js';
+import { InstallCard } from './Pwa.jsx';
 import {
-  ORDERS_PAGE, adminCategories, adminOrder, adminOrders, adminProducts, adminReport, adminShipping, dashboard, deleteCategory, deleteShipping, orderHistory,
-  saveCategory, saveShipping, setOrderStatus, signIn, updatePassword,
+  ORDERS_PAGE, adminCategories, adminOrder, adminOrders, adminProducts, adminFreeShipping, adminReport, adminShipping, dashboard, deleteCategory, deleteShipping, orderHistory,
+  saveCategory, saveFreeShipping, saveShipping, setOrderStatus, signIn, updatePassword,
 } from '../services/admin.js';
 
 export function Login() {
@@ -359,6 +361,7 @@ export function Shipping() {
   return (
     <>
       <h1>{t('admin.nav.shipping')}</h1>
+      <FreeShippingSettings />
       {msg && <p className="bad" role="alert">{msg}</p>}
       <div className="table-wrap"><table>
         <thead><tr><th>{t('admin.ship.city')}</th><th>{t('admin.ship.fee')}</th><th>{t('common.active')}</th><th>{t('common.actions')}</th></tr></thead>
@@ -376,6 +379,57 @@ export function Shipping() {
     </>
   );
 }
+function FreeShippingSettings() {
+  const { t, money } = useSettings();
+  const state = useAsync(adminFreeShipping, []);
+  const [mode, setMode] = useState('off');
+  const [min, setMin] = useState('');
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!state.data) return;
+    setMode(FREE_SHIPPING_MODES.includes(state.data.mode) ? state.data.mode : 'off');
+    setMin(Number(state.data.min) > 0 ? String(state.data.min) : '');
+  }, [state.data]);
+  const save = async (e) => {
+    e.preventDefault(); setMsg(null);
+    const bad = validateFreeShipping({ mode, min });
+    if (bad) { setMsg({ bad: true, text: t(bad) }); return; }
+    setBusy(true);
+    try {
+      await saveFreeShipping(mode, min);
+      getFreeShipping({ force: true }).catch(() => {});   // refresh the shop-side cache in this tab
+      state.reload();
+      setMsg({ bad: false, text: t('common.saved') });
+    } catch (err) { setMsg({ bad: true, text: t(errorKey(err)) }); } finally { setBusy(false); }
+  };
+  const cur = state.data;
+  const curText = !cur ? '' : cur.mode === 'all' ? t('admin.fs.cur.all') : cur.mode === 'min' && Number(cur.min) > 0 ? t('admin.fs.cur.min').replace('{amount}', money(cur.min)) : t('admin.fs.cur.off');
+  return (
+    <form className="admin-form fs-admin" onSubmit={save} aria-labelledby="fs-title" noValidate>
+      <h2 id="fs-title">{t('admin.fs.title')}</h2>
+      <p className="muted">{t('admin.fs.intro')}</p>
+      {state.error && <p className="bad" role="alert">{t('admin.fs.unavailable')}</p>}
+      {cur && <p><strong>{t('admin.fs.current')}:</strong> {curText}</p>}
+      <fieldset className="fs-modes" disabled={busy || !!state.error}>
+        {FREE_SHIPPING_MODES.map((m) => (
+          <label key={m} className={`fs-mode${mode === m ? ' on' : ''}`}>
+            <input type="radio" name="fs-mode" value={m} checked={mode === m} onChange={() => { setMode(m); setMsg(null); }} />
+            <span><strong>{t(`admin.fs.${m}`)}</strong><small>{t(`admin.fs.${m}Help`)}</small></span>
+          </label>
+        ))}
+      </fieldset>
+      {mode === 'min' && (
+        <Field label={t('admin.fs.minLabel')} htmlFor="fs-min" hint={t('admin.fs.minHint')}>
+          <input id="fs-min" type="number" inputMode="decimal" min="0.01" max="1000000" step="0.01" dir="ltr" value={min} onChange={(e) => setMin(e.target.value)} disabled={busy} required />
+        </Field>
+      )}
+      {msg && <p className={msg.bad ? 'bad' : 'ok'} role="status">{msg.text}</p>}
+      <button className="btn btn-primary" type="submit" disabled={busy || !!state.error}>{t('common.save')}</button>
+    </form>
+  );
+}
+
 function RateRow({ r, onSave, onDelete }) {
   const { t } = useSettings();
   const [v, setV] = useState(r);
@@ -391,6 +445,7 @@ function RateRow({ r, onSave, onDelete }) {
 
 export function Settings() {
   const { t, lang, setLang, theme, setTheme } = useSettings();
+  const { pwa } = useAdmin();
   const [pw, setPw] = useState('');
   const [pwMsg, setPwMsg] = useState(null);
   const savePw = async (e) => {
@@ -410,6 +465,7 @@ export function Settings() {
         </Field>
       </div>
       <p className="muted">{t('admin.settings.note')}</p>
+      {pwa && <InstallCard pwa={pwa} />}
       <form onSubmit={savePw} className="admin-form">
         <h2>{t('admin.pw.title')}</h2>
         <Field label={t('admin.pw.new')} htmlFor="newpw"><input id="newpw" type="password" autoComplete="new-password" dir="ltr" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FreeShippingInfo } from '../components/FreeShipping.jsx';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
@@ -238,6 +239,7 @@ function Detail({ product: p }) {
             <li key={h}><span className="perk-ico"><Icon width={20} height={20} /></span><span><strong>{t(`home.${h}`)}</strong><small>{t(`home.${d}`)}</small></span></li>
           ))}
         </ul>
+        <FreeShippingInfo />
         <p className="ship-note">{t('product.feeNote')}</p>
         <p className="ship-note"><Link to="/delivery#returns">{t('product.returnsLink')}</Link></p>
       </div>
