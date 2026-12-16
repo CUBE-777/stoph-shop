@@ -160,6 +160,9 @@ insert into public.staff_role_assignments (user_id, role_id) select 'aaaaaaaa-00
 insert into public.staff_role_assignments (user_id, role_id) select 'aaaaaaaa-0000-0000-0000-000000000002', id from public.roles where key='support';
 insert into public.staff_role_assignments (user_id, role_id) select 'aaaaaaaa-0000-0000-0000-000000000003', id from public.roles where key='manager';
 
+-- (the owner role id is captured here as the table owner: a support user cannot SELECT public.roles, so a role lookup
+--  inside the attack statement would insert 0 rows and never exercise the real write protection)
+select set_config('t2.owner_role', (select id::text from public.roles where key='owner'), true);
 -- 13a. support: can confirm, cannot cancel, cannot see reports/coupons, cannot self-promote
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-0000-0000-0000-000000000002","role":"authenticated"}', true);
@@ -177,7 +180,7 @@ begin
   ok := false; begin perform public.admin_report(current_date, current_date); exception when others then ok := (sqlerrm = 'forbidden'); end;
   if not ok then raise exception 'FAIL support sees reports'; end if;
   if (select count(*) from public.coupons) <> 0 then raise exception 'FAIL support reads coupons'; end if;
-  ok := false; begin insert into public.staff_role_assignments (user_id, role_id) select 'aaaaaaaa-0000-0000-0000-000000000002', id from public.roles where key='owner'; exception when others then ok := true; end;
+  ok := false; begin insert into public.staff_role_assignments (user_id, role_id) values ('aaaaaaaa-0000-0000-0000-000000000002', current_setting('t2.owner_role')::uuid); exception when others then ok := true; end;
   if not ok then raise exception 'FAIL direct self-grant'; end if;
   ok := false; begin perform public.set_staff_roles('aaaaaaaa-0000-0000-0000-000000000002', array(select id from public.roles where key='owner')); exception when others then ok := true; end;
   if not ok then raise exception 'FAIL self role change'; end if;

@@ -215,8 +215,10 @@ export function swipeDirection(dx, dy, rtl = false, min = 40) {
   return forward ? 1 : -1;
 }
 // A banner destination as an in-app route or an https URL. Anything else (javascript:, data:, //host) yields null.
-export function isSafeInternalPath(p) { return typeof p === 'string' && /^\/([^/\s][^\s]*)?$/.test(p); }
-export function isSafeHttpsUrl(u) { try { const x = new URL(u); return x.protocol === 'https:' && !!x.hostname; } catch { return false; } }
+// Backslashes and control characters are refused: browsers treat "/\host" as "//host" (open redirect, react-router advisory
+// GHSA-wrjc-x8rr-h8h6), so the path must start with a single "/" and contain no "\\", whitespace or control character.
+export function isSafeInternalPath(p) { return typeof p === 'string' && p.length <= 500 && /^\/([^/\\\s\u0000-\u001f\u007f][^\\\s\u0000-\u001f\u007f]*)?$/.test(p); }
+export function isSafeHttpsUrl(u) { try { const x = new URL(u); return x.protocol === 'https:' && !!x.hostname && !x.username && !x.password; } catch { return false; } }
 export function resolveBannerLink(b) {
   if (!b) return null;
   if (b.link_type === 'product') return b.products?.slug ? { to: `/products/${b.products.slug}` } : null;

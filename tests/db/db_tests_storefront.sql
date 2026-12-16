@@ -153,8 +153,11 @@ begin
   r1 := public.create_order(cust - 'client_token' || jsonb_build_object('phone','0644000004'), items, null);
   if r1 ? 'error' then raise exception 'FAIL order without token: %', r1; end if;
   -- a FAILED order (unknown product) is not stored, so the visitor can retry with the same token
-  r1 := public.create_order(cust || jsonb_build_object('client_token','dddddddd-0000-0000-0000-00000000f003','phone','0644000005'), '[{"product_id":"00000000-0000-0000-0000-00000000dead","quantity":1}]', null);
-  if not (r1 ? 'error') then raise exception 'FAIL unknown product accepted: %', r1; end if;
+  ok := false;
+  begin
+    r1 := public.create_order(cust || jsonb_build_object('client_token','dddddddd-0000-0000-0000-00000000f003','phone','0644000005'), '[{"product_id":"00000000-0000-0000-0000-00000000dead","quantity":1}]', null);
+  exception when others then ok := (sqlerrm = 'product_unavailable'); end;     -- only coupon problems are returned as {error}; an unknown product is raised
+  if not ok then raise exception 'FAIL unknown product accepted: %', r1; end if;
   if exists (select 1 from public.order_requests where token = 'dddddddd-0000-0000-0000-00000000f003') then raise exception 'FAIL failed order token stored'; end if;
 end $$;
 

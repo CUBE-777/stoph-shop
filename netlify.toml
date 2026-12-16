@@ -2,6 +2,9 @@
   command = "npm run build"
   publish = "dist"
 
+  [build.environment]
+    NODE_VERSION = "22"
+
 # Single-page app: send every path to index.html (needed for /admin, /products...)
 [[redirects]]
   from = "/*"
@@ -14,14 +17,18 @@
     X-Content-Type-Options = "nosniff"
     X-Frame-Options = "DENY"
     Referrer-Policy = "strict-origin-when-cross-origin"
-    Strict-Transport-Security = "max-age=31536000"
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
     Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
     Cross-Origin-Opener-Policy = "same-origin"
-    # Phase 3: REPORT-ONLY first. It was not tested in a browser here. Deploy, open the shop + /admin + a product
-    # + checkout with the browser console open; if there are no "Content-Security-Policy-Report-Only" violations,
-    # rename this header to "Content-Security-Policy" to enforce it. (If you use a custom Supabase domain or
-    # VITE_LOGO_URL on another host, add it to img-src / connect-src first.)
-    Content-Security-Policy-Report-Only = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+    # Content-Security-Policy is ENFORCED. tests/csp-check.py loaded the production build in headless Chromium (storefront pages
+    # and the /admin sign-in screen, Supabase mocked): no violations. The signed-in admin screens were NOT exercised: after
+    # deploying, open /admin, add a product image and check the browser console once.
+    #  - img-src has blob: because the admin product/banner forms preview the chosen file with URL.createObjectURL.
+    #  - connect-src / img-src allow any *.supabase.co host: replace it by your exact project host
+    #    (https://YOUR-REF.supabase.co and wss://YOUR-REF.supabase.co) for a tighter policy.
+    #  - A custom Supabase domain or VITE_LOGO_URL on another host must be added to img-src / connect-src first.
+    #  - Rollback if something unexpected breaks: rename the header to Content-Security-Policy-Report-Only and redeploy.
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; worker-src 'self'; manifest-src 'self'; media-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
 
 # Vite fingerprints files in /assets: cache them for a year.
 [[headers]]

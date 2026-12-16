@@ -229,7 +229,7 @@ do $$ begin
   if not public.can_grant_roles(array(select id from public.roles where key = 'support')) then raise exception 'FAIL owner cannot grant support'; end if;
   if public.can_grant_roles('{}') then raise exception 'FAIL empty role list accepted'; end if;
   perform public.set_mfa_enforcement(false);                       -- break-glass equivalent from the UI
-  if coalesce((select value from public.app_settings where key = 'mfa_enforced'), '') <> 'false' then raise exception 'FAIL could not switch enforcement off'; end if;
+  if coalesce(public.mfa_status()->>'enforced', '') <> 'false' then raise exception 'FAIL could not switch enforcement off'; end if;
 end $$;
 select set_config('request.jwt.claims', '{"sub":"bbbbbbbb-0000-0000-0000-000000000003","role":"authenticated","aal":"aal2"}', true);
 do $$ begin

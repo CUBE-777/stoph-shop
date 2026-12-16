@@ -28,7 +28,7 @@ exception when others then
 end $$;
 
 do $$
-declare r jsonb; o record;
+declare r jsonb; ord record;
 begin
   -- 1. totals computed on the server (price 100, sale 80, qty 2 => 160 + default fee)
   r := public.create_order(
@@ -37,9 +37,9 @@ begin
   if (r->>'subtotal')::numeric <> 160 then raise exception 'FAIL subtotal %', r; end if;
   if (r->>'discount_total')::numeric <> 40 then raise exception 'FAIL discount %', r; end if;
   if (r->>'total')::numeric <> 160 + (r->>'shipping_fee')::numeric then raise exception 'FAIL total %', r; end if;
-  select * into o from public.orders where order_number = (r->>'order_number')::bigint;
-  if o.status <> 'pending_confirmation' then raise exception 'FAIL initial status'; end if;
-  if o.phone <> '0612345678' then raise exception 'FAIL phone normalisation: %', o.phone; end if;
+  select * into ord from public.orders where order_number = (r->>'order_number')::bigint;
+  if ord.status <> 'pending_confirmation' then raise exception 'FAIL initial status'; end if;
+  if ord.phone <> '0612345678' then raise exception 'FAIL phone normalisation: %', o.phone; end if;
 
   -- 2. city-specific shipping fee
   r := public.create_order(
