@@ -16,7 +16,7 @@ export default function Favorites() {
     <>
       <div className="page-head"><h1>{t('nav.favorites')}</h1><p className="muted">{t('fav.note')}</p></div>
       {fav.ids.length === 0
-        ? <StateView kind="empty" title={t('fav.emptyTitle')} actions={<Link className="btn btn-primary" to="/products">{t('home.cta')}</Link>}><p>{t('fav.empty')} {t('fav.emptyHint')}</p></StateView>
+        ? <StateView kind="empty" heading="h2" title={t('fav.emptyTitle')} actions={<Link className="btn btn-primary" to="/products">{t('home.cta')}</Link>}><p>{t('fav.empty')} {t('fav.emptyHint')}</p></StateView>
         : <Async state={state} skeleton="grid" emptyTitle={t('fav.emptyTitle')} empty={<p>{t('fav.empty')}</p>} isEmpty={(d) => d.length === 0}>{(d) => <div className="grid">{d.map((p, k) => <ProductCard key={p.id} product={p} index={k} priority={k < 2} />)}</div>}</Async>}
     </>
   );

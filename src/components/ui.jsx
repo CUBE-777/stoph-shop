@@ -77,12 +77,12 @@ export function SkeletonDetail() {
 }
 
 const STATE_ICONS = { empty: IconBag, search: IconSearchOff, error: IconAlert };
-export function StateView({ kind = 'empty', title, children, actions, role }) {
+export function StateView({ kind = 'empty', title, children, actions, role, heading: Heading = 'h1' }) {   // heading='h2' when the page already has its own <h1>
   const Icon = STATE_ICONS[kind] || IconBag;
   return (
     <section className={`state state-${kind}`} role={role || (kind === 'error' ? 'alert' : undefined)}>
       <span className="state-ico" aria-hidden="true"><Icon width={30} height={30} /></span>
-      {title && <h1 className="state-title">{title}</h1>}
+      {title && <Heading className="state-title">{title}</Heading>}
       {children && <div className="state-body">{children}</div>}
       {actions && <div className="state-actions">{actions}</div>}
     </section>
