@@ -1093,3 +1093,7 @@ html[lang='ar'] .a-grp-h { letter-spacing: 0; text-transform: none; font-size: .
   .wa-fab, .wa-fab::after { animation: none; }
   .wa-fab:hover, .wa-fab:active, .btn-primary:hover:not(:disabled), .btn-accent:hover:not(:disabled), .chip:hover, .chip:active, .icon-btn:active, .fav-btn:active, .card:active .card-media { transform: none; }
 }
+
+/* fly-to-cart thumbnail (created by flyToCart in lib/motion.js; never created with reduced motion) */
+.fly-dot { position: fixed; z-index: 90; border-radius: 50%; pointer-events: none; background: var(--action) center / cover no-repeat; box-shadow: 0 0 0 3px var(--bg), 0 14px 26px -8px color-mix(in srgb, var(--brand-ink) 55%, transparent); will-change: transform, opacity; }
+.row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }

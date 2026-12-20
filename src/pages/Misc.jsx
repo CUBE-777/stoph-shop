@@ -5,6 +5,7 @@ import { usePageMeta } from '../lib/meta.js';
 import { StateView } from '../components/ui.jsx';
 import { IconArrow, IconBox, IconCheck, IconCopy, IconMail, IconPhone, IconWhatsapp } from '../components/Icons.jsx';
 import { scrollBehavior } from '../lib/motion.js';
+import { useContactWhatsapp } from '../lib/contact.js';
 
 export function OrderSuccess() {
   const { t, money } = useSettings();
@@ -68,13 +69,13 @@ export function Contact() {
   const { t } = useSettings();
   usePageMeta({ title: t('contact.title'), description: t('meta.contact'), path: '/contact' });
   const phone = import.meta.env.VITE_CONTACT_PHONE;
-  const wa = import.meta.env.VITE_CONTACT_WHATSAPP;
+  const { digits: waDigits, loading: waLoading } = useContactWhatsapp();
+  const wa = waDigits ? `+${waDigits}` : '';
   const email = import.meta.env.VITE_CONTACT_EMAIL;
-  const waDigits = (wa || '').replace(/[^\d]/g, '');
   return (
     <article className="prose">
       <div className="page-head"><h1>{t('contact.title')}</h1></div>
-      {!phone && !wa && !email && <StateView kind="empty" title={t('contact.title')}><p>{t('contact.none')}</p></StateView>}
+      {!waLoading && !phone && !wa && !email && <StateView kind="empty" title={t('contact.title')}><p>{t('contact.none')}</p></StateView>}
       <ul className="contact-cards">
         {phone && <li><a href={`tel:${phone.replace(/\s/g, '')}`}><span className="perk-ico"><IconPhone width={22} height={22} /></span><span><small>{t('contact.phone')}</small><strong dir="ltr">{phone}</strong></span></a></li>}
         {waDigits && <li><a href={`https://wa.me/${waDigits}`} target="_blank" rel="noopener noreferrer"><span className="perk-ico"><IconWhatsapp width={22} height={22} /></span><span><small>{t('contact.whatsapp')}</small><strong dir="ltr">{wa}</strong></span></a></li>}

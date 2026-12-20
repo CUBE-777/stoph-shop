@@ -67,6 +67,17 @@ export function getFreeShipping({ force = false } = {}) {
   return promise;
 }
 
+// Store WhatsApp number set in /admin (migration 17): digits only, '' when unset. Cached like the free-delivery config.
+// Any failure (migration not applied, offline, no Supabase) resolves to '' so the storefront falls back to VITE_CONTACT_WHATSAPP.
+let waCache = null;
+export function getContactWhatsapp({ force = false } = {}) {
+  if (!supabase) return Promise.resolve('');
+  if (!force && waCache && Date.now() - waCache.at < 60000) return waCache.promise;
+  const promise = supabase.rpc('get_contact_whatsapp').then(({ data, error }) => (error || typeof data !== 'string' ? '' : data.replace(/\D/g, '')), () => '');
+  waCache = { at: Date.now(), promise };
+  return promise;
+}
+
 const cartPayload = (items) => items.map((i) => ({ product_id: i.productId, variant_id: i.variantId || null, quantity: i.qty }));
 
 // Server-computed totals for the checkout page (no write). Prices/fees/discounts are never sent by the browser.

@@ -16,6 +16,17 @@ export function normalizePhone(raw) {
   return /^0[5-7]\d{8}$/.test(p) ? p : null;
 }
 
+// Contact WhatsApp number typed in /admin: '' (clear) | digits in international format without '+' | null (invalid).
+// Accepts +212 / 00212 prefixes, Moroccan local 05/06/07 numbers and other international numbers (8-15 digits).
+export function normalizeWhatsappNumber(raw) {
+  let p = toLatinDigits(raw).replace(/[\s\-.()]/g, '');
+  if (p === '') return '';
+  if (p.startsWith('+')) p = p.slice(1);
+  else if (p.startsWith('00')) p = p.slice(2);
+  else if (/^0[5-7]\d{8}$/.test(p)) p = `212${p.slice(1)}`;
+  return /^[1-9]\d{7,14}$/.test(p) ? p : null;
+}
+
 // A sale price counts only inside its (optional) time window. The server applies the same rule with its own clock.
 export function saleActive(p, now = new Date()) {
   if (p.sale_price == null || !(Number(p.sale_price) < Number(p.price))) return false;

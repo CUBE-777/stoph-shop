@@ -232,6 +232,9 @@ export const deleteShipping = (id) => supabase.from('shipping_rates').delete().e
 // Free delivery: read/write go through two SQL functions (migration 14); the table behind them stays closed to the browser.
 export const adminFreeShipping = () => supabase.rpc('get_free_shipping').then(ok);
 export const saveFreeShipping = (mode, min) => supabase.rpc('set_free_shipping', { p_mode: mode, p_min: mode === 'min' ? Number(String(min).replace(',', '.')) : null }).then(ok);
+// Store WhatsApp number (migration 17): same two-function pattern.
+export const adminContactWhatsapp = () => supabase.rpc('get_contact_whatsapp').then(ok);
+export const saveContactWhatsapp = (digits) => supabase.rpc('set_contact_whatsapp', { p_number: digits }).then(ok);
 export const isOwner = () => supabase.rpc('is_owner').then(ok);
 
 // ---- Phase 3: cancellations & returns (all writes through server functions) ----

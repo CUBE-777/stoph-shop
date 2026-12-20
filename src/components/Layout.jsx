@@ -10,6 +10,7 @@ import { IconArrowUp, IconBox, IconCart, IconClose, IconGlobe, IconGrid, IconHea
 import { isConfigured } from '../lib/supabase.js';
 import ErrorBoundary from './ErrorBoundary.jsx';
 import { useReveal } from '../lib/motion.js';
+import { useContactWhatsapp } from '../lib/contact.js';
 
 function SearchForm({ id, onDone }) {
   const { t } = useSettings();
@@ -43,7 +44,7 @@ function CountBadge({ n }) {
 function Footer({ cats }) {
   const { t, loc } = useSettings();
   const phone = import.meta.env.VITE_CONTACT_PHONE;
-  const wa = import.meta.env.VITE_CONTACT_WHATSAPP;
+  const { digits: wa } = useContactWhatsapp();
   const email = import.meta.env.VITE_CONTACT_EMAIL;
   const reveal = useReveal();
   return (
@@ -72,7 +73,7 @@ function Footer({ cats }) {
           <h2 className="foot-h">{t('footer.contactUs')}</h2>
           <ul className="foot-contact">
             {phone && <li><a href={`tel:${phone}`} dir="ltr"><IconPhone width={18} height={18} />{phone}</a></li>}
-            {wa && <li><a href={`https://wa.me/${String(wa).replace(/\D/g, '')}`} rel="noopener noreferrer" target="_blank"><IconWhatsapp width={18} height={18} />WhatsApp</a></li>}
+            {wa && <li><a href={`https://wa.me/${wa}`} rel="noopener noreferrer" target="_blank"><IconWhatsapp width={18} height={18} />WhatsApp</a></li>}
             {email && <li><a href={`mailto:${email}`} dir="ltr"><IconMail width={18} height={18} />{email}</a></li>}
             {!phone && !wa && !email && <li><Link to="/contact">{t('nav.contact')}</Link></li>}
           </ul>
@@ -88,13 +89,13 @@ function Footer({ cats }) {
   );
 }
 
-// Floating WhatsApp button, on every storefront page. Uses the same VITE_CONTACT_WHATSAPP as the footer / contact page.
+// Floating WhatsApp button, on every storefront page. Number: set in /admin → Settings (migration 17), VITE_CONTACT_WHATSAPP as fallback; same source as the footer / contact page.
 // On phones it floats above the bottom navigation (CSS), above the product page's sticky buy bar (body.has-sticky-buy)
 // and above the cart's pinned summary (its height is measured here, only on /cart).
 function WhatsAppFab({ pathname, noBottomNav }) {
   const { t } = useSettings();
   const [lift, setLift] = useState(0);
-  const digits = String(import.meta.env.VITE_CONTACT_WHATSAPP || '').replace(/\D/g, '');
+  const { digits } = useContactWhatsapp();
   useEffect(() => {
     if (pathname !== '/cart' || typeof ResizeObserver === 'undefined') return undefined;
     const main = document.getElementById('main');
@@ -168,6 +169,7 @@ export default function Layout() {
     return () => window.removeEventListener('scroll', on);
   }, []);
   const reveal = () => setHidden(false);
+  useEffect(() => { window.addEventListener('stoph:show-header', reveal); return () => window.removeEventListener('stoph:show-header', reveal); }, []);   // sent by flyToCart
   // Sticky page elements (gallery, order summary) sit just below the header while it is visible and near the top when it slides away.
   useEffect(() => {
     const el = topRef.current; if (!el) return undefined;
@@ -206,7 +208,7 @@ export default function Layout() {
             <div className="hsearch"><SearchForm id="search-d" /></div>
             <div className="tools">
               <Link to="/favorites" className="icon-btn" aria-label={`${t('nav.favorites')} (${fav.count})`}><IconHeart filled={fav.count > 0} /><CountBadge n={fav.count} /></Link>
-              <Link to="/cart" className={`icon-btn${cartBump ? ' cart-bump' : ''}`} aria-label={`${t('nav.cart')} (${count})`}><IconCart /><CountBadge n={count} /></Link>
+              <Link to="/cart" data-cart-target className={`icon-btn${cartBump ? ' cart-bump' : ''}`} aria-label={`${t('nav.cart')} (${count})`}><IconCart /><CountBadge n={count} /></Link>
             </div>
           </div>
           <nav className="container catnav" aria-label={t('nav.main')}>
@@ -259,7 +261,7 @@ export default function Layout() {
           <NavLink to="/products"><IconGrid /><span>{t('nav.products')}</span></NavLink>
           <NavLink to="/favorites"><span className="bn-ico"><IconHeart filled={fav.count > 0} /><CountBadge n={fav.count} /></span><span>{t('nav.favorites')}</span></NavLink>
           <NavLink to="/track"><IconBox /><span>{t('nav.trackShort')}</span></NavLink>
-          <NavLink to="/cart"><span className="bn-ico"><IconCart /><CountBadge n={count} /></span><span>{t('nav.cart')}</span></NavLink>
+          <NavLink to="/cart" data-cart-target><span className="bn-ico"><IconCart /><CountBadge n={count} /></span><span>{t('nav.cart')}</span></NavLink>
         </nav>
       )}
     </>

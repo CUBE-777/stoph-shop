@@ -8,6 +8,7 @@ import { discountPercent, isOnSale, productAvailability, unitPrice } from '../li
 import { colorName, colorParam, imagesForColor, optKey } from '../lib/variants.js';
 import { cssColor, isLightColor } from '../lib/color.js';
 import FitImage from './FitImage.jsx';
+import { flightDelay } from '../lib/motion.js';
 
 // ---- Brand ---------------------------------------------------------------------------------------------------------
 // "S." mark (blue squircle, white S, saffron dot) + monoline "stoph" wordmark. Both are inline SVG: no image download,
@@ -212,7 +213,12 @@ export function useBump(value) {
   const prev = useRef(value);
   const [bump, setBump] = useState(false);
   useEffect(() => {
-    if (value > prev.current) { setBump(true); const id = setTimeout(() => setBump(false), 650); prev.current = value; return () => clearTimeout(id); }
+    if (value > prev.current) {
+      prev.current = value;
+      let off;
+      const on = setTimeout(() => { setBump(true); off = setTimeout(() => setBump(false), 650); }, flightDelay());   // waits while a fly-to-cart thumbnail is in the air
+      return () => { clearTimeout(on); clearTimeout(off); };
+    }
     prev.current = value; return undefined;
   }, [value]);
   return bump;

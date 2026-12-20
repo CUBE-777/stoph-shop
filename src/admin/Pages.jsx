@@ -4,16 +4,16 @@ import { useSettings } from '../context/SettingsContext.jsx';
 import { useAsync } from '../lib/hooks.js';
 import { Async, Field, Logo } from '../components/ui.jsx';
 import { errorKey } from '../lib/supabase.js';
-import { FREE_SHIPPING_MODES, GENERIC_STATUS_TARGETS, ORDER_STATUSES, validateFreeShipping, whatsappMessage, whatsappUrl } from '../lib/shop.js';
+import { FREE_SHIPPING_MODES, GENERIC_STATUS_TARGETS, ORDER_STATUSES, normalizeWhatsappNumber, validateFreeShipping, whatsappMessage, whatsappUrl } from '../lib/shop.js';
 import { CancelReturnPanel, OrderReturnsList, Pager } from './Returns.jsx';
 import MiniBars from './MiniBars.jsx';
 import { fillDays, productAttention, reportKpis } from '../lib/adminStats.js';
 import { useAdmin } from './context.js';
-import { getFreeShipping } from '../services/catalog.js';
+import { getContactWhatsapp, getFreeShipping } from '../services/catalog.js';
 import { InstallCard } from './Pwa.jsx';
 import {
   ORDERS_PAGE, adminCategories, adminOrder, adminOrders, adminProducts, adminFreeShipping, adminReport, adminShipping, dashboard, deleteCategory, deleteShipping, orderHistory,
-  saveCategory, saveFreeShipping, saveShipping, setOrderStatus, signIn, updatePassword,
+  adminContactWhatsapp, saveCategory, saveContactWhatsapp, saveFreeShipping, saveShipping, setOrderStatus, signIn, updatePassword,
 } from '../services/admin.js';
 
 export function Login() {
@@ -443,9 +443,48 @@ function RateRow({ r, onSave, onDelete }) {
   );
 }
 
+// Store WhatsApp number (migration 17). Read by the storefront through get_contact_whatsapp; written only with settings.manage.
+function WhatsAppSettings() {
+  const { t } = useSettings();
+  const state = useAsync(adminContactWhatsapp, []);
+  const [val, setVal] = useState('');
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (typeof state.data === 'string') setVal(state.data ? `+${state.data}` : ''); }, [state.data]);
+  const save = async (e) => {
+    e.preventDefault(); setMsg(null);
+    const n = normalizeWhatsappNumber(val);
+    if (n === null) { setMsg({ bad: true, text: t('err.invalid_whatsapp') }); return; }
+    setBusy(true);
+    try {
+      await saveContactWhatsapp(n);
+      getContactWhatsapp({ force: true }).catch(() => {});   // refresh the shop-side cache in this tab
+      state.reload();
+      setMsg({ bad: false, text: t('common.saved') });
+    } catch (err) { setMsg({ bad: true, text: t(errorKey(err)) }); } finally { setBusy(false); }
+  };
+  const cur = typeof state.data === 'string' ? state.data : '';
+  return (
+    <form className="admin-form" onSubmit={save} aria-labelledby="wa-title" noValidate>
+      <h2 id="wa-title">{t('admin.wa.title')}</h2>
+      <p className="muted">{t('admin.wa.intro')}</p>
+      {state.error && <p className="bad" role="alert">{t('admin.wa.unavailable')}</p>}
+      {!state.error && !state.loading && <p><strong>{t('admin.wa.current')}:</strong> {cur ? <span dir="ltr">+{cur}</span> : <span className="muted">{t('admin.wa.none')}</span>}</p>}
+      <Field label={t('admin.wa.label')} htmlFor="wa-num" hint={t('admin.wa.hint')}>
+        <input id="wa-num" type="tel" inputMode="tel" autoComplete="off" dir="ltr" placeholder="+212 6 12 34 56 78" maxLength={24} value={val} onChange={(e) => { setVal(e.target.value); setMsg(null); }} disabled={busy || !!state.error} />
+      </Field>
+      {msg && <p className={msg.bad ? 'bad' : 'ok'} role="status">{msg.text}</p>}
+      <div className="row-actions">
+        <button className="btn btn-primary" type="submit" disabled={busy || !!state.error}>{t('common.save')}</button>
+        {cur && <a className="btn" href={`https://wa.me/${cur}`} target="_blank" rel="noopener noreferrer">{t('admin.wa.test')}</a>}
+      </div>
+    </form>
+  );
+}
+
 export function Settings() {
   const { t, lang, setLang, theme, setTheme } = useSettings();
-  const { pwa } = useAdmin();
+  const { pwa, can } = useAdmin();
   const [pw, setPw] = useState('');
   const [pwMsg, setPwMsg] = useState(null);
   const savePw = async (e) => {
@@ -466,6 +505,7 @@ export function Settings() {
       </div>
       <p className="muted">{t('admin.settings.note')}</p>
       {pwa && <InstallCard pwa={pwa} />}
+      {can('settings.manage') && <WhatsAppSettings />}
       <form onSubmit={savePw} className="admin-form">
         <h2>{t('admin.pw.title')}</h2>
         <Field label={t('admin.pw.new')} htmlFor="newpw"><input id="newpw" type="password" autoComplete="new-password" dir="ltr" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>

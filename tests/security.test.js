@@ -62,7 +62,7 @@ test('invite-staff: permission + grant dry-run before e-mailing, redirect allow-
 test('migrations: visitors only get the storefront RPCs; every SECURITY DEFINER pins search_path; no earlier migration edited by 16', () => {
   const sql = readdirSync(new URL('../supabase/', import.meta.url)).filter((n) => /^\d\d_.*\.sql$/.test(n) && n !== '05_seed_demo_optional.sql').map((n) => read(`supabase/${n}`)).join('\n');
   const anonGrants = [...sql.matchAll(/grant execute on function public\.(\w+)[^;]*\bto\b[^;]*\banon\b/gi)].map((m) => m[1]);
-  const allowed = new Set(['create_order', 'quote_order', 'track_order', 'best_selling_products', 'get_free_shipping']);
+  const allowed = new Set(['create_order', 'quote_order', 'track_order', 'best_selling_products', 'get_free_shipping', 'get_contact_whatsapp']);
   for (const fn of anonGrants) assert.ok(allowed.has(fn), `${fn} granted to anon`);
   for (const m of sql.matchAll(/create or replace function[\s\S]*?(?=\$\$;|\$\$\s*;)/gi)) {
     if (/security definer/i.test(m[0])) assert.match(m[0], /set search_path/i, m[0].slice(0, 80));

@@ -11,6 +11,11 @@ export const polish = {
     'checkout.next3': 'تدفع المبلغ كاملاً عند استلام طلبك.',
     'success.codReminder': 'جهّز مبلغ الطلب للدفع عند الاستلام.',
     'wa.label': 'تواصل معنا عبر واتساب', 'wa.message': 'السلام عليكم، أريد الاستفسار عن منتجاتكم',
+    'admin.wa.title': 'رقم واتساب المتجر', 'admin.wa.intro': 'يظهر في زر واتساب العائم وفي أسفل الموقع وصفحة «تواصل معنا». يصل التغيير للزوار خلال دقيقة تقريباً دون إعادة نشر.',
+    'admin.wa.current': 'الرقم الحالي', 'admin.wa.none': 'غير محدد (يُستعمل الرقم الاحتياطي من إعدادات النشر إن وُجد)', 'admin.wa.label': 'رقم واتساب',
+    'admin.wa.hint': 'مع رمز الدولة، مثال: ‎+212 6 12 34 56 78 (يُقبل أيضاً 0612345678). اتركه فارغاً لإخفاء الرقم المحفوظ.',
+    'admin.wa.test': 'جرّب الرقم', 'admin.wa.unavailable': 'تعذّر تحميل الإعداد. نفّذ ملف 17_contact_whatsapp.sql في Supabase أولاً.',
+    'err.invalid_whatsapp': 'رقم واتساب غير صالح. اكتبه مع رمز الدولة (من 8 إلى 15 رقماً).',
   },
   fr: {
     'products.emptyFor': 'Aucun résultat pour', 'products.emptyTip': 'Vérifiez l’orthographe, essayez un mot plus court ou effacez les filtres.',
@@ -23,5 +28,10 @@ export const polish = {
     'checkout.next3': 'Vous payez le montant total à la réception.',
     'success.codReminder': 'Préparez le montant de la commande pour le paiement à la livraison.',
     'wa.label': 'Nous écrire sur WhatsApp', 'wa.message': 'Bonjour, je souhaite me renseigner sur vos produits.',
+    'admin.wa.title': 'Numéro WhatsApp de la boutique', 'admin.wa.intro': 'Affiché dans le bouton WhatsApp flottant, le pied de page et la page Contact. Le changement atteint les visiteurs en ~1 minute, sans redéploiement.',
+    'admin.wa.current': 'Numéro actuel', 'admin.wa.none': 'Non défini (le numéro de secours des variables de déploiement est utilisé s’il existe)', 'admin.wa.label': 'Numéro WhatsApp',
+    'admin.wa.hint': 'Avec l’indicatif du pays, ex. +212 6 12 34 56 78 (0612345678 est accepté). Laissez vide pour retirer le numéro enregistré.',
+    'admin.wa.test': 'Tester le numéro', 'admin.wa.unavailable': 'Impossible de charger le réglage. Exécutez d’abord 17_contact_whatsapp.sql dans Supabase.',
+    'err.invalid_whatsapp': 'Numéro WhatsApp invalide. Saisissez-le avec l’indicatif du pays (8 à 15 chiffres).',
   },
 };

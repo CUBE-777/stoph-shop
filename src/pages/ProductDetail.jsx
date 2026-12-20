@@ -12,7 +12,7 @@ import { IconBag, IconBox, IconCheck, IconChevron, IconClose, IconMinus, IconPho
 import { imageUrl } from '../lib/supabase.js';
 import { normFrame } from '../lib/framing.js';
 import { usePageMeta } from '../lib/meta.js';
-import { scrollBehavior, useReveal } from '../lib/motion.js';
+import { flyToCart, scrollBehavior, useReveal } from '../lib/motion.js';
 import { MAX_QTY, productAvailability, slideIndex, swipeDirection, unitPrice } from '../lib/shop.js';
 import { buildOptions, colorParam, imagesForColor, initialSelection, missingChoices, resolveVariant } from '../lib/variants.js';
 
@@ -180,6 +180,9 @@ function Detail({ product: p }) {
       });
       return;
     }
+    // the thumbnail leaves from the photo when it is on screen, else from the buy button / sticky bar the shopper just pressed
+    const onScreen = (el) => { if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < window.innerHeight; };
+    flyToCart([document.querySelector('.gallery .g-img, .gallery .img-ph'), document.querySelector('.buy-btn'), document.querySelector('.sticky-buy .btn')].find(onScreen), images[0] ? imageUrl(images[0].path) : null);
     add({
       productId: p.id, variantId: variant?.id || null, qty, price: unitPrice(p), slug: p.slug,
       name_ar: p.name_ar, name_fr: p.name_fr,
