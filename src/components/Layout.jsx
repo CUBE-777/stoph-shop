@@ -9,6 +9,7 @@ import { Logo, StateView, useBump } from './ui.jsx';
 import { IconArrowUp, IconBox, IconCart, IconClose, IconGlobe, IconGrid, IconHeart, IconHome, IconMail, IconMenu, IconMoon, IconPhone, IconSearch, IconSun, IconWhatsapp } from './Icons.jsx';
 import { isConfigured } from '../lib/supabase.js';
 import ErrorBoundary from './ErrorBoundary.jsx';
+import { useReveal } from '../lib/motion.js';
 
 function SearchForm({ id, onDone }) {
   const { t } = useSettings();
@@ -44,9 +45,10 @@ function Footer({ cats }) {
   const phone = import.meta.env.VITE_CONTACT_PHONE;
   const wa = import.meta.env.VITE_CONTACT_WHATSAPP;
   const email = import.meta.env.VITE_CONTACT_EMAIL;
+  const reveal = useReveal();
   return (
     <footer className="site-footer">
-      <div className="container foot-grid">
+      <div {...reveal} className={`container foot-grid${reveal.className ? ` ${reveal.className}` : ''}`}>
         <div className="foot-brand">
           <Link to="/" aria-label="Stoph Shop"><Logo size="footer" /></Link>
           <p>{t('footer.cod')}</p>
@@ -83,6 +85,40 @@ function Footer({ cats }) {
         </button>
       </div>
     </footer>
+  );
+}
+
+// Floating WhatsApp button, on every storefront page. Uses the same VITE_CONTACT_WHATSAPP as the footer / contact page.
+// On phones it floats above the bottom navigation (CSS), above the product page's sticky buy bar (body.has-sticky-buy)
+// and above the cart's pinned summary (its height is measured here, only on /cart).
+function WhatsAppFab({ pathname, noBottomNav }) {
+  const { t } = useSettings();
+  const [lift, setLift] = useState(0);
+  const digits = String(import.meta.env.VITE_CONTACT_WHATSAPP || '').replace(/\D/g, '');
+  useEffect(() => {
+    if (pathname !== '/cart' || typeof ResizeObserver === 'undefined') return undefined;
+    const main = document.getElementById('main');
+    if (!main) return undefined;
+    let ro = null; let cur = null;
+    const sync = () => {
+      const el = main.querySelector('.summary-sticky');
+      if (el === cur) return;
+      ro?.disconnect(); ro = null; cur = el;
+      if (!el) { setLift(0); return; }
+      ro = new ResizeObserver(() => setLift(el.offsetHeight));
+      ro.observe(el);
+    };
+    const mo = new MutationObserver(sync);          // the summary appears only after the cart has loaded
+    mo.observe(main, { childList: true, subtree: true });
+    sync();
+    return () => { mo.disconnect(); ro?.disconnect(); setLift(0); };
+  }, [pathname]);
+  if (!digits) return null;
+  const href = `https://wa.me/${digits}?text=${encodeURIComponent(t('wa.message'))}`;
+  return (
+    <a className={`wa-fab${noBottomNav ? ' wa-fab-nobn' : ''}`} href={href} target="_blank" rel="noopener noreferrer" aria-label={t('wa.label')} title={t('wa.label')} style={lift ? { '--wa-lift': `${lift}px` } : undefined}>
+      <IconWhatsapp width={28} height={28} />
+    </a>
   );
 }
 
@@ -216,6 +252,7 @@ export default function Layout() {
         ) : <ErrorBoundary resetKey={pathname + search}><div key={pathname} className="page-enter"><Outlet /></div></ErrorBoundary>}
       </main>
       <Footer cats={cats.data} />
+      <WhatsAppFab pathname={pathname} noBottomNav={hideBottom} />
       {!hideBottom && (
         <nav className="bottom-nav" aria-label={t('nav.quick')}>
           <NavLink to="/" end><IconHome /><span>{t('nav.home')}</span></NavLink>

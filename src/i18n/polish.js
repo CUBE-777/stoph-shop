@@ -10,6 +10,7 @@ export const polish = {
     'checkout.whatNext': 'ماذا بعد إرسال الطلب؟', 'checkout.next1': 'نتصل بك لتأكيد الطلب.', 'checkout.next2': 'نشحن الطلب إلى مدينتك.',
     'checkout.next3': 'تدفع المبلغ كاملاً عند استلام طلبك.',
     'success.codReminder': 'جهّز مبلغ الطلب للدفع عند الاستلام.',
+    'wa.label': 'تواصل معنا عبر واتساب', 'wa.message': 'السلام عليكم، أريد الاستفسار عن منتجاتكم',
   },
   fr: {
     'products.emptyFor': 'Aucun résultat pour', 'products.emptyTip': 'Vérifiez l’orthographe, essayez un mot plus court ou effacez les filtres.',
@@ -21,5 +22,6 @@ export const polish = {
     'checkout.whatNext': 'Et après l’envoi ?', 'checkout.next1': 'Nous vous appelons pour confirmer la commande.', 'checkout.next2': 'Nous expédions vers votre ville.',
     'checkout.next3': 'Vous payez le montant total à la réception.',
     'success.codReminder': 'Préparez le montant de la commande pour le paiement à la livraison.',
+    'wa.label': 'Nous écrire sur WhatsApp', 'wa.message': 'Bonjour, je souhaite me renseigner sur vos produits.',
   },
 };

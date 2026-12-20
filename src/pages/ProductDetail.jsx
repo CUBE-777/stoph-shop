@@ -12,7 +12,7 @@ import { IconBag, IconBox, IconCheck, IconChevron, IconClose, IconMinus, IconPho
 import { imageUrl } from '../lib/supabase.js';
 import { normFrame } from '../lib/framing.js';
 import { usePageMeta } from '../lib/meta.js';
-import { scrollBehavior } from '../lib/motion.js';
+import { scrollBehavior, useReveal } from '../lib/motion.js';
 import { MAX_QTY, productAvailability, slideIndex, swipeDirection, unitPrice } from '../lib/shop.js';
 import { buildOptions, colorParam, imagesForColor, initialSelection, missingChoices, resolveVariant } from '../lib/variants.js';
 
@@ -255,9 +255,10 @@ function Detail({ product: p }) {
 function Related({ product }) {
   const { t } = useSettings();
   const state = useAsync(() => listRelated(product, 4), [product.id]);
+  const reveal = useReveal();                         // the cards sit below the fold: fade in once when they scroll into view
   if (!state.data || state.data.length === 0) return null;
   return (
-    <section aria-labelledby="h-related">
+    <section {...reveal} aria-labelledby="h-related">
       <div className="row-head"><h2 id="h-related">{t('product.related')}</h2></div>
       <div className="grid">{state.data.map((x, k) => <ProductCard key={x.id} product={x} index={k} />)}</div>
     </section>

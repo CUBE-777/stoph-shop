@@ -1044,3 +1044,52 @@ html[lang='ar'] .a-grp-h { letter-spacing: 0; text-transform: none; font-size: .
 .fr-previews figure { margin: 0; display: grid; gap: 4px; justify-items: center; font-size: .75rem; color: var(--muted); }
 .fr-p { border-radius: var(--r-md); }
 .fr-p-card { width: 96px; height: 96px; } .fr-p-hero { width: 77px; height: 96px; } .fr-p-thumb { width: 56px; height: 56px; }
+
+/* =====================================================================================================================
+   Floating WhatsApp button + extra micro-interactions. Colours come from the existing tokens (no new palette); logical
+   properties only (RTL/LTR); the existing reveal / rise / added-ring keyframes are reused, nothing is duplicated.
+   ===================================================================================================================== */
+/* The button sits at the inline-end corner: right in LTR (French), left in RTL (Arabic). It is always above the page content
+   (z 23) but below the bottom nav (25), header (30), drawer + scrim (40/50) and the lightbox (100). */
+.wa-fab { --wa-base: 0px; --wa-gap: var(--s4); --wa-l: 0px;
+  position: fixed; z-index: 23; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%;
+  inset-inline-end: calc(var(--s4) + max(env(safe-area-inset-left), env(safe-area-inset-right)));
+  inset-block-end: calc(var(--wa-base) + var(--wa-gap) + env(safe-area-inset-bottom) + var(--wa-l));
+  color: var(--on-action); background: var(--action); text-decoration: none;
+  box-shadow: 0 0 0 3px var(--bg), 0 12px 26px -8px color-mix(in srgb, var(--brand-ink) 60%, transparent);
+  transition: transform .2s var(--ease), background .18s, inset-block-end .3s var(--ease);
+  animation: wa-in .5s var(--ease) .6s backwards; }              /* 'backwards' only: once it has appeared, hover transforms work normally */
+.wa-fab::after { content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; animation: added-ring 1.4s ease-out 1.6s 2 backwards; }   /* two soft rings, then still */
+@keyframes wa-in { from { opacity: 0; transform: translateY(14px) scale(.8); } }
+.wa-fab:active { transform: scale(.94); }
+.wa-fab:focus-visible { outline: 3px solid var(--brand-saffron); outline-offset: 4px; }
+@media (hover: hover) { .wa-fab:hover { background: var(--action-hover); transform: translateY(-3px) scale(1.06); } }
+@media (max-width: 899px) { .wa-fab { --wa-l: var(--wa-lift, 0px); } }                     /* the cart's pinned summary (height measured in Layout) */
+@media (max-width: 799px) {
+  .wa-fab { --wa-base: 58px; --wa-gap: var(--s3); width: 52px; height: 52px; }              /* above the 58px bottom nav */
+  .wa-fab.wa-fab-nobn { --wa-base: 0px; }                                                   /* cart / checkout hide the bottom nav */
+  body.has-sticky-buy .wa-fab:not(.wa-fab-nobn) { --wa-base: 121px; }                       /* 58px nav + the ~63px sticky buy bar */
+}
+/* keep the footer's "back to top" clear of the button */
+.foot-bottom { padding-inline-end: calc(var(--s4) + 68px); }
+@media (min-width: 900px) { .foot-bottom { padding-inline-end: calc(var(--s5) + 68px); } }
+@media print { .wa-fab { display: none; } }
+@media (forced-colors: active) { .wa-fab { border: 2px solid ButtonText; } }
+
+/* buttons: a light lift on hover (pointer devices only) and a tactile press everywhere */
+.chip, .icon-btn, .fav-btn { transition-property: background, color, border-color, transform; }
+@media (hover: hover) {
+  .btn-primary:hover:not(:disabled), .btn-accent:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 8px 18px -10px color-mix(in srgb, var(--brand-ink) 60%, transparent); }
+  .chip:hover { transform: translateY(-1px); }
+}
+.btn:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
+.chip:active, .icon-btn:active, .fav-btn:active { transform: scale(.95); }
+/* product cards: the photo frame lifts softly on hover and gives under a finger */
+.card-media { transition: box-shadow .3s var(--ease), transform .15s var(--ease); }
+@media (hover: hover) { .card:hover .card-media { box-shadow: 0 16px 30px -18px color-mix(in srgb, var(--brand-ink) 55%, transparent); } }
+@media (hover: none) { .card:active .card-media { transform: scale(.985); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .wa-fab, .wa-fab::after { animation: none; }
+  .wa-fab:hover, .wa-fab:active, .btn-primary:hover:not(:disabled), .btn-accent:hover:not(:disabled), .chip:hover, .chip:active, .icon-btn:active, .fav-btn:active, .card:active .card-media { transform: none; }
+}
