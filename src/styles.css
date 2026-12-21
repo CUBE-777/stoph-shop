@@ -333,7 +333,6 @@ section { scroll-margin-block-start: 120px; }
 .cat-go { align-self: flex-end; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,.2); transition: transform .25s var(--ease), background .2s; }
 .cat-tile[data-tone='0'] { background: var(--brand-blue); color: #FFFFFF; }
 .cat-tile[data-tone='1'] { background: var(--brand-saffron); color: var(--brand-ink); }
-.cat-tile[data-tone='1']::before { background-image: var(--pat-ink); opacity: 1; }
 .cat-tile[data-tone='1'] .cat-go { background: rgba(12,16,51,.14); }
 .cat-tile[data-tone='2'] { background: var(--brand-ink); color: #FFFFFF; }
 .cat-tile[data-tone='3'] { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
