@@ -7,7 +7,7 @@ const write = (k, v) => { try { localStorage.setItem(k, v); } catch { /* storage
 
 export function SettingsProvider({ children }) {
   const [lang, setLangState] = useState(() => (read('stoph.lang', 'ar') === 'fr' ? 'fr' : 'ar'));
-  const [theme, setThemeState] = useState(() => (read('stoph.theme', 'light') === 'dark' ? 'dark' : 'light'));
+  const [theme, setThemeState] = useState(() => (read('stoph.theme', 'dark') === 'light' ? 'light' : 'dark'));
 
   useEffect(() => {
     document.documentElement.lang = lang;

@@ -186,11 +186,11 @@ const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 
 const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 const themeTokens = (theme) => Object.fromEntries([...read('src/styles.css').match(new RegExp(`:root\\[data-theme='${theme}'\\]\\s*\\{([^}]*)\\}`))[1].matchAll(/--([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})/g)].map((m) => [m[1], m[2].toUpperCase()]));
 
-test('brand identity: Majorelle blue, ink and saffron are defined once as source tokens; light is the default theme', () => {
+test('brand identity: Majorelle blue, ink and saffron are defined once as source tokens; dark is the default theme', () => {
   const root = read('src/styles.css').match(/:root \{([\s\S]*?)\n\}/)[1];
   assert.match(root, /--brand-blue:\s*#2D3AD8/i); assert.match(root, /--brand-ink:\s*#0C1033/i); assert.match(root, /--brand-saffron:\s*#FFB51F/i);
-  assert.match(read('index.html'), /data-theme="light"/); assert.match(read('public/theme-init.js'), /'stoph\.theme'\) \|\| 'light'/);
-  assert.match(read('src/context/SettingsContext.jsx'), /read\('stoph\.theme', 'light'\)/);
+  assert.match(read('index.html'), /data-theme="dark"/); assert.match(read('index.html'), /name="theme-color" content="#1F2780"/); assert.match(read('public/theme-init.js'), /getItem\('stoph\.theme'\) === 'light' \? 'light' : 'dark'/);
+  assert.match(read('src/context/SettingsContext.jsx'), /read\('stoph\.theme', 'dark'\) === 'light' \? 'light' : 'dark'/);
 });
 test('brand identity: old gold/chocolate palette and legacy red/yellow are gone from styles and static head', () => {
   const css = (read('src/styles.css') + read('index.html') + read('public/favicon.svg')).toLowerCase();
