@@ -70,7 +70,7 @@ const IMG_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' 
 // Images: new files are prepared first (already optimised in the form; compressed here only if a caller skipped that), then uploaded;
 // removed images are deleted LAST (row first, then the file) so a failed upload never leaves a product without its old photo.
 // onProgress({ loaded, total }) reports uploaded bytes.
-export async function saveProduct({ product, variants, removedVariantIds, images, removedImages, onProgress }) {
+export async function saveProduct({ product, variants, removedVariantIds, images, removedImages, sizeGuide, onProgress }) {
   const row = {
     category_id: product.category_id || null,
     name_ar: product.name_ar.trim(), name_fr: product.name_fr.trim(),
@@ -127,7 +127,29 @@ export async function saveProduct({ product, variants, removedVariantIds, images
     await supabase.from('product_images').delete().in('id', removedImages.map((r) => r.id)).then(ok);
     await supabase.storage.from(BUCKET).remove(removedImages.map((r) => r.path)).catch(() => {});   // after the rows are gone: worst case a stray file, never a broken link
   }
+  if (sizeGuide) await saveSizeGuide(id, sizeGuide);
   return id;
+}
+
+// false only when migration 18 has not been applied (Postgres "undefined column").
+export const sizeGuideReady = () => supabase.from('products').select('size_guide').limit(1).then(({ error }) => error?.code !== '42703');
+
+// { value: object | null, file: File | null, oldImage: path | null }. Same bucket and upload routine as product photos.
+// The new diagram is uploaded first; the old file is removed only after the row points elsewhere.
+async function saveSizeGuide(id, { value, file, oldImage }) {
+  let path = null;
+  if (file) {
+    path = `${id}/guide-${crypto.randomUUID()}.${IMG_EXT[file.type]}`;
+    await uploadProductObject(path, file);
+  }
+  const next = path ? { ...value, image: path } : value;
+  try {
+    await supabase.from('products').update({ size_guide: next }).eq('id', id).then(ok);
+  } catch (e) {
+    if (path) await supabase.storage.from(BUCKET).remove([path]).catch(() => {});
+    throw e;
+  }
+  if (oldImage && oldImage !== next?.image) await supabase.storage.from(BUCKET).remove([oldImage]).catch(() => {});
 }
 
 // Quick toggles from the product list. Only these two flags can be changed this way (RLS still checks products.update).
@@ -141,8 +163,10 @@ export function setProductFlags(id, patch) {
 
 export async function deleteProduct(id) {
   const imgs = await supabase.from('product_images').select('path').eq('product_id', id).then(ok);
+  const guide = await supabase.from('products').select('size_guide').eq('id', id).maybeSingle().then((r) => r.data?.size_guide?.image, () => null);   // absent before migration 18
   const res = await supabase.from('products').delete().eq('id', id).then(ok);           // rows first: if this fails the photos are untouched
-  if (imgs.length) await supabase.storage.from(BUCKET).remove(imgs.map((i) => i.path)).catch(() => {});
+  const files = [...imgs.map((i) => i.path), ...(guide ? [guide] : [])];
+  if (files.length) await supabase.storage.from(BUCKET).remove(files).catch(() => {});
   return res;
 }
 

@@ -4,7 +4,7 @@ import { useAsync } from '../lib/hooks.js';
 import { getCarouselSettings, listBanners, listBestSellers, listCategories, listOnSale, listProducts } from '../services/catalog.js';
 import { LogoMark, ProductCard } from '../components/ui.jsx';
 import HeroCarousel from '../components/HeroCarousel.jsx';
-import { IconArrow, IconBox, IconPhone, IconTruck, Khatim } from '../components/Icons.jsx';
+import { IconArrow, IconBox, IconPhone, IconTruck } from '../components/Icons.jsx';
 import { CAROUSEL_DEFAULTS, unitPrice } from '../lib/shop.js';
 import { imageUrl } from '../lib/supabase.js';
 import { frameStyle } from '../lib/framing.js';
@@ -33,7 +33,6 @@ function FallbackHero({ products }) {
               {k === 0 && <span className="hf-tag">{money(unitPrice(p))}</span>}
             </Link>
           ))}
-        <Khatim className="hf-star" size={72} />
       </div>
     </section>
   );

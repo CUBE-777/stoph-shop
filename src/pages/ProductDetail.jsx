@@ -8,13 +8,15 @@ import { getProductBySlug, listRelated } from '../services/catalog.js';
 import { Async, FavoriteButton, Price, ProductCard } from '../components/ui.jsx';
 import VariantPicker from '../components/VariantPicker.jsx';
 import FitImage from '../components/FitImage.jsx';
+import SizeGuide, { SizeGuideButton } from '../components/SizeGuide.jsx';
+import { visibleGuide } from '../lib/sizeGuide.js';
 import { IconBag, IconBox, IconCheck, IconChevron, IconClose, IconMinus, IconPhone, IconPlus, IconTruck, IconZoom } from '../components/Icons.jsx';
 import { imageUrl } from '../lib/supabase.js';
 import { normFrame } from '../lib/framing.js';
 import { usePageMeta } from '../lib/meta.js';
 import { flyToCart, scrollBehavior, useReveal } from '../lib/motion.js';
 import { MAX_QTY, productAvailability, slideIndex, swipeDirection, unitPrice } from '../lib/shop.js';
-import { buildOptions, colorParam, imagesForColor, initialSelection, missingChoices, resolveVariant } from '../lib/variants.js';
+import { buildOptions, colorParam, imagesForColor, initialSelection, missingChoices, resolveVariant, selectOption, visibleSizes, optKey } from '../lib/variants.js';
 
 export default function ProductDetail() {
   const { slug } = useParams();
@@ -23,7 +25,7 @@ export default function ProductDetail() {
   return (
     <Async state={state} skeleton="detail" emptyKind="search" emptyTitle={t('product.notFoundTitle')} empty={<p>{t('product.notFound')}</p>}
       emptyActions={<Link className="btn btn-primary" to="/products">{t('nav.shopAll')}</Link>} isEmpty={(d) => !d}>
-      {(p) => <Detail product={p} />}
+      {(p) => <Detail key={p.id} product={p} />}
     </Async>
   );
 }
@@ -127,6 +129,9 @@ function Detail({ product: p }) {
   const { hasVariants, available } = productAvailability(p);
   const opts = useMemo(() => buildOptions(p.product_variants), [p.product_variants]);   // colour × size model, or null = classic list
   const [variantId, setVariantId] = useState(null);
+  const guide = useMemo(() => visibleGuide(p.size_guide), [p.size_guide]);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const closeGuide = useCallback(() => setGuideOpen(false), []);
   const [params, setParams] = useSearchParams();
   const [sel, setSel] = useState(() => initialSelection(opts, p.product_variants, { color: params.get('color'), size: params.get('size') }));
   const [tried, setTried] = useState(false);      // shopper pressed "add" without a complete choice
@@ -170,6 +175,13 @@ function Detail({ product: p }) {
     },
   });
 
+  const guideButton = guide && <SizeGuideButton onClick={() => setGuideOpen(true)} />;
+  // lets the guide apply a size the shopper explicitly picks (never automatically)
+  const chooser = opts?.sizes.length ? {
+    has: (name) => visibleSizes(p.product_variants, opts, sel).some((s) => s.key === optKey(name) && s.available),
+    apply: (name) => { setSel(selectOption(p.product_variants, opts, sel, 'size', optKey(name))); setAdded(false); },
+  } : null;
+
   const onAdd = () => {
     if (!available) return;
     if (!canAdd) {   // incomplete or unavailable choice: say what is missing, shake that group and put the focus on it
@@ -206,7 +218,7 @@ function Detail({ product: p }) {
         {loc(p, 'description') && <p className="desc">{loc(p, 'description')}</p>}
 
         {hasVariants && (opts
-          ? <VariantPicker variants={p.product_variants} opts={opts} sel={sel} onChange={(n) => { setSel(n); setAdded(false); }} missing={missing} shake={shake} />
+          ? <VariantPicker variants={p.product_variants} opts={opts} sel={sel} onChange={(n) => { setSel(n); setAdded(false); }} missing={missing} shake={shake} sizeAction={guideButton} />
           : (
             <fieldset className="variants">
               <legend>{t('product.choose')}</legend>
@@ -218,6 +230,10 @@ function Detail({ product: p }) {
               ))}
             </fieldset>
           ))}
+
+        {guide && !(hasVariants && opts?.sizes.length) && <div className="sg-standalone">{guideButton}</div>}
+        {guide && <SizeGuide guide={guide} open={guideOpen} onClose={closeGuide} variants={p.product_variants}
+          colorKey={opts ? sel.color : null} needsColor={!!opts?.colors.length} selected={sel.size} onChoose={chooser} />}
 
         <div className="buy" id="buy-box">
           <div className="field narrow"><label htmlFor="qty">{t('product.qty')}</label>

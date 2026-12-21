@@ -39,15 +39,6 @@ export const IconWhatsapp = I(<><path d="M4 20l1.200-4.100A8 8 0 1 1 8.300 19L4 
 export const IconMail = I(<><rect x="3.500" y="5.500" width="17" height="13" rx="2" /><path d="m4 7.500 8 6 8-6" /></>);
 export const IconPin = I(<><path d="M12 21s6.500-5.500 6.500-11a6.500 6.500 0 0 0-13 0c0 5.500 6.500 11 6.500 11Z" /><circle cx="12" cy="10" r="2.300" /></>);
 
-// Eight-point star (khatim): the brand's geometric motif, drawn from two overlapping squares.
-export function Khatim({ size = 24, className = '', ...p }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true" focusable="false" className={className} {...p}>
-      <path d="M6 6h12v12H6Z" /><path d="M12 2.200 21.800 12 12 21.800 2.200 12Z" />
-    </svg>
-  );
-}
-
 // ---- admin icons ----
 export const IconUsers = I(<><circle cx="9" cy="8" r="3.200" /><path d="M3.500 19a5.500 5.500 0 0 1 11 0M16 5.200a3.200 3.200 0 0 1 0 5.600M18 14.200a5.500 5.500 0 0 1 2.500 4.800" /></>);
 export const IconTag = I(<><path d="M4 12.500V5a1 1 0 0 1 1-1h7.500l7.300 7.300a1.500 1.500 0 0 1 0 2.100l-5.400 5.400a1.500 1.500 0 0 1-2.100 0L4 12.500Z" /><circle cx="8.500" cy="8.500" r="1.200" /></>);
@@ -58,3 +49,4 @@ export const IconReturn = I(<><path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0
 export const IconLogout = I(<><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" /><path d="m10 16-4-4 4-4M6 12h10" /></>);
 export const IconExternal = I(<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />);
 export const IconPipette = I(<><path d="m14.5 6 3.5 3.5" /><path d="M16.800 3.800a2.100 2.100 0 0 1 3 3L18 8.600 15.400 6 16.800 3.800Z" /><path d="m14.600 7.400-9.200 9.200a1.500 1.500 0 0 0-.4.800l-.3 2.300 2.300-.3a1.500 1.500 0 0 0 .8-.4l9.200-9.200" /></>);
+export const IconRuler = I(<><rect x="2.500" y="8" width="19" height="8" rx="1.500" /><path d="M6.500 8v3M10 8v4.500M13.500 8v3M17 8v4.500" /></>);

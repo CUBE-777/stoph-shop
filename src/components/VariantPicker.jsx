@@ -19,7 +19,7 @@ function onArrows(e, rtl) {
 // Colour circles + size squares, as on the big fashion/electronics stores:
 //  - the chosen colour name is written next to the title, sold-out sizes stay visible but crossed out,
 //  - picking a colour that does not come in the chosen size clears the size instead of guessing.
-export default function VariantPicker({ variants, opts, sel, onChange, missing = [], shake = false }) {
+export default function VariantPicker({ variants, opts, sel, onChange, missing = [], shake = false, sizeAction = null }) {
   const { t, lang } = useSettings();
   const rtl = lang === 'ar';
   const av = optionAvailability(variants, opts, sel);
@@ -56,8 +56,9 @@ export default function VariantPicker({ variants, opts, sel, onChange, missing =
       )}
 
       {opts.sizes.length > 0 && (
-        <fieldset data-dim="size" className={`opt-group${shake && missing.includes('size') ? ' shake' : ''}`}>
+        <fieldset data-dim="size" className={`opt-group${sizeAction ? ' has-action' : ''}${shake && missing.includes('size') ? ' shake' : ''}`}>
           <legend>{t('product.size')}{sel.size && <>: <strong className="opt-chosen">{sizes.find((s) => s.key === sel.size)?.value}</strong></>}</legend>
+          {sizeAction}
           {opts.colors.length > 0 && sel.color == null
             ? <p className="hint opt-wait">{t('product.pickColorForSizes')}</p>
             : (

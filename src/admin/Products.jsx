@@ -7,6 +7,8 @@ import { IconPipette } from '../components/Icons.jsx';
 import ColorPickerDialog from './ColorPicker.jsx';
 import ColorsEditor from './ColorsEditor.jsx';
 import ImageStats from './ImageStats.jsx';
+import SizeGuideEditor from './SizeGuideEditor.jsx';
+import { fromRows, normalizeGuide, toRows } from '../lib/sizeGuide.js';
 import ImageFrameDialog from './ImageFrame.jsx';
 import FitImage from '../components/FitImage.jsx';
 import { isDefaultFrame, normFrame } from '../lib/framing.js';
@@ -115,6 +117,8 @@ function FormBody({ initial }) {
   const [removedImages, setRemovedImages] = useState([]);
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [storedGuide] = useState(() => normalizeGuide(initial?.size_guide));
+  const [guide, setGuide] = useState(() => ({ enabled: !!storedGuide?.enabled, rows: toRows(storedGuide?.sizes), image: storedGuide?.image || null, file: null, preview: null, processing: false }));
   const [uploadPct, setUploadPct] = useState(null);   // null = not uploading
   const [imgErrs, setImgErrs] = useState([]);
   const imagesRef = useRef(images); imagesRef.current = images;
@@ -222,11 +226,20 @@ function FormBody({ initial }) {
     const problem = grouped ? matrixProblem(vs) : null;
     if (problem) { setMsg({ type: 'bad', text: t(problem) }); return; }
     if (!valid(vs)) { setMsg({ type: 'bad', text: t('admin.f.invalid') }); return; }
+    // a disabled guide keeps its sizes and image for later; unfinished rows never block saving then
+    const parsed = fromRows(guide.rows, guide.enabled);
+    if (parsed.error && guide.enabled) { setMsg({ type: 'bad', text: [t(`admin.sg.err.${parsed.error}`), parsed.size, parsed.dim && t(`sg.${parsed.dim}`)].filter(Boolean).join(' — ') }); return; }
+    if (guide.processing) { setMsg({ type: 'bad', text: t('admin.img.wait') }); return; }
+    const sizes = parsed.error ? storedGuide?.sizes || [] : parsed.sizes;
+    const value = guide.enabled || sizes.length || guide.image || guide.file ? { enabled: guide.enabled, image: guide.image, sizes } : null;
+    // untouched guides are not written at all, so products keep saving even before migration 18
+    const changed = !!guide.file || JSON.stringify(value) !== JSON.stringify(storedGuide);
+    const sizeGuide = changed ? { value, file: guide.file, oldImage: storedGuide?.image || null } : null;
     setBusy(true); setMsg(null);
     if (images.some((i) => !i.id)) setUploadPct(0);
     try {
       await saveProduct({
-        product: p, variants: vs, removedVariantIds, images, removedImages,
+        product: p, variants: vs, removedVariantIds, images, removedImages, sizeGuide,
         onProgress: ({ loaded, total }) => setUploadPct(total > 0 ? Math.round((loaded / total) * 100) : 0),
       });
       navigate('/admin/products');
@@ -288,6 +301,8 @@ function FormBody({ initial }) {
         <button type="button" className="btn" onClick={() => setVariants([...variants, { ...EMPTY_VARIANT }])}>{t('admin.variants.add')}</button>
       </fieldset>
       )}
+
+      <SizeGuideEditor value={guide} onChange={setGuide} variantSizes={[...new Map(variants.filter((v) => (v.size || '').trim()).map((v) => [optKey(v.size), v.size.trim()])).values()]} />
 
       <fieldset>
         <legend>{t('admin.images')}</legend>
