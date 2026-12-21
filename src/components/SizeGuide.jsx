@@ -30,6 +30,7 @@ export default function SizeGuide({ guide, open, onClose, variants, colorKey, ne
 
   const girths = GIRTHS.filter((d) => guide.sizes.some((s) => s[d]));
   const shownDims = DIMS.filter((d) => guide.sizes.some((s) => s[d]));
+  const imageOnly = guide.sizes.length === 0;          // no chart: just the picture, no height/weight form
   const stock = sizeStock(variants, colorKey);
   const result = measures && suggestSize(guide.sizes, measures, stock);
 
@@ -62,13 +63,14 @@ export default function SizeGuide({ guide, open, onClose, variants, colorKey, ne
   };
 
   return (
-    <dialog ref={ref} className="sg-dialog" aria-labelledby="sg-title" onClose={() => { if (open && !ref.current.open) onClose(); }} onClick={(e) => { if (e.target === ref.current) onClose(); }}>
+    <dialog ref={ref} className={`sg-dialog${imageOnly ? ' image-only' : ''}`} aria-labelledby="sg-title" onClose={() => { if (open && !ref.current.open) onClose(); }} onClick={(e) => { if (e.target === ref.current) onClose(); }}>
       {open && (
         <div className="sg-panel">
           <header className="sg-head">
             <h2 id="sg-title">{t('sg.title')}</h2>
             <button type="button" className="sg-x" onClick={onClose} aria-label={t('sg.close')}><IconClose /></button>
           </header>
+          {imageOnly ? <img className="sg-only" src={imageUrl(guide.image)} alt={t('sg.imageAlt')} /> : (
           <div className="sg-body">
             <section className="sg-finder" aria-labelledby="sg-finder-h">
               <h3 id="sg-finder-h">{t('sg.finder')}</h3>
@@ -119,6 +121,7 @@ export default function SizeGuide({ guide, open, onClose, variants, colorKey, ne
               </div>
             </section>
           </div>
+          )}
         </div>
       )}
     </dialog>

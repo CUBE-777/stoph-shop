@@ -227,9 +227,9 @@ function FormBody({ initial }) {
     if (problem) { setMsg({ type: 'bad', text: t(problem) }); return; }
     if (!valid(vs)) { setMsg({ type: 'bad', text: t('admin.f.invalid') }); return; }
     // a disabled guide keeps its sizes and image for later; unfinished rows never block saving then
-    const parsed = fromRows(guide.rows, guide.enabled);
-    if (parsed.error && guide.enabled) { setMsg({ type: 'bad', text: [t(`admin.sg.err.${parsed.error}`), parsed.size, parsed.dim && t(`sg.${parsed.dim}`)].filter(Boolean).join(' — ') }); return; }
     if (guide.processing) { setMsg({ type: 'bad', text: t('admin.img.wait') }); return; }
+    const parsed = fromRows(guide.rows, guide.enabled, !!(guide.image || guide.file));
+    if (parsed.error && guide.enabled) { setMsg({ type: 'bad', text: [t(`admin.sg.err.${parsed.error}`), parsed.size, parsed.dim && t(`sg.${parsed.dim}`)].filter(Boolean).join(' — ') }); return; }
     const sizes = parsed.error ? storedGuide?.sizes || [] : parsed.sizes;
     const value = guide.enabled || sizes.length || guide.image || guide.file ? { enabled: guide.enabled, image: guide.image, sizes } : null;
     // untouched guides are not written at all, so products keep saving even before migration 18

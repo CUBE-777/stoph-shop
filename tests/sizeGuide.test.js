@@ -27,6 +27,8 @@ test('stored data is sanitised; a disabled or empty guide stays hidden', () => {
   assert.equal(visibleGuide(null), null);
   assert.equal(visibleGuide({ enabled: false, sizes: chart }), null);
   assert.equal(visibleGuide({ enabled: true, sizes: [] }), null);
+  assert.deepEqual(visibleGuide({ enabled: true, image: 'p1/guide-a.webp', sizes: [] }).sizes, []);
+  assert.deepEqual(fromRows([], true, true), { sizes: [] });
   const g = normalizeGuide({ enabled: true, image: 'https://evil.example/x.png', sizes: [...chart, { name: 'm' }, { name: '' }] });
   assert.equal(g.image, null);
   assert.equal(g.sizes.length, 3);

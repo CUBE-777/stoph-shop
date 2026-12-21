@@ -36,17 +36,17 @@ export function normalizeGuide(raw) {
   return { enabled: raw.enabled === true, image, sizes };
 }
 
-export const visibleGuide = (raw) => { const g = normalizeGuide(raw); return g?.enabled && g.sizes.length ? g : null; };
+export const visibleGuide = (raw) => { const g = normalizeGuide(raw); return g?.enabled && (g.sizes.length || g.image) ? g : null; };   // an image on its own is a valid guide
 
 // ---- admin form rows (strings) <-> stored rows ----
 export const emptyRow = (name = '') => ({ name, ...Object.fromEntries(DIMS.flatMap((d) => [[`${d}Min`, ''], [`${d}Max`, '']])) });
 export const toRows = (sizes) => (sizes || []).map((s) => ({ ...emptyRow(s.name), ...Object.fromEntries(DIMS.flatMap((d) => (s[d] ? [[`${d}Min`, String(s[d][0])], [`${d}Max`, String(s[d][1])]] : []))) }));
 
 // -> { sizes } | { error, size, dim }. Height and weight are required when the guide is enabled; girths are optional (both ends or neither).
-export function fromRows(rows, enabled) {
+export function fromRows(rows, enabled, hasImage = false) {
   const sizes = [];
   const seen = new Set();
-  if (enabled && !rows.length) return { error: 'noSizes' };
+  if (enabled && !rows.length && !hasImage) return { error: 'noSizes' };
   for (const r of rows) {
     const name = norm(r.name);
     if (!name) return { error: 'name' };

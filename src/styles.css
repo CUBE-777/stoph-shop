@@ -1139,6 +1139,8 @@ html[lang='ar'] .a-grp-h { letter-spacing: 0; text-transform: none; font-size: .
   .sg-dialog { width: min(920px, 94vw); max-height: 88vh; margin: auto; border-radius: var(--r-lg); }
   .sg-body { grid-template-areas: 'finder how' 'chart chart'; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s6); padding: var(--s5); }
 }
+.sg-only { display: block; width: 100%; height: auto; max-height: calc(88dvh - 70px); object-fit: contain; background: #FFFFFF; }
+@media (min-width: 800px) { .sg-dialog.image-only { width: min(640px, 94vw); } }
 @media (prefers-reduced-motion: reduce) { .sg-dialog[open] { animation: none; } }
 .sg-rows { list-style: none; margin: var(--s3) 0; padding: 0; display: grid; gap: var(--s3); }
 .sg-rows li { padding: var(--s3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); }
