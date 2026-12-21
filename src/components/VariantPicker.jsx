@@ -56,9 +56,9 @@ export default function VariantPicker({ variants, opts, sel, onChange, missing =
       )}
 
       {opts.sizes.length > 0 && (
-        <fieldset data-dim="size" className={`opt-group${sizeAction ? ' has-action' : ''}${shake && missing.includes('size') ? ' shake' : ''}`}>
+        <div className={sizeAction ? 'opt-size has-action' : 'opt-size'}>
+        <fieldset data-dim="size" className={`opt-group${shake && missing.includes('size') ? ' shake' : ''}`}>
           <legend>{t('product.size')}{sel.size && <>: <strong className="opt-chosen">{sizes.find((s) => s.key === sel.size)?.value}</strong></>}</legend>
-          {sizeAction}
           {opts.colors.length > 0 && sel.color == null
             ? <p className="hint opt-wait">{t('product.pickColorForSizes')}</p>
             : (
@@ -75,6 +75,8 @@ export default function VariantPicker({ variants, opts, sel, onChange, missing =
               </div>
             )}
         </fieldset>
+        {sizeAction}
+        </div>
       )}
     </div>
   );

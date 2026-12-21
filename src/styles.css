@@ -1093,9 +1093,11 @@ html[lang='ar'] .a-grp-h { letter-spacing: 0; text-transform: none; font-size: .
 .row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 
 /* ---- size guide: trigger, dialog (bottom sheet on phones, two columns from 800px), admin rows ---- */
-.opt-group.has-action { position: relative; }
-.opt-group.has-action > legend { max-width: 58%; }
-.opt-group.has-action > .sg-open { position: absolute; inset-inline-end: 0; inset-block-start: -8px; }
+/* the trigger sits on the "size" title line; a fieldset cannot position around its own legend, hence the wrapper */
+.opt-size { position: relative; min-width: 0; }
+.opt-size.has-action legend { max-width: 45%; }
+.opt-size.has-action .opt-row, .opt-size.has-action .opt-wait { margin-block-start: var(--s2); }
+.opt-size > .sg-open { position: absolute; inset-inline-end: 0; inset-block-start: -5px; min-height: 34px; white-space: nowrap; }
 .sg-open { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 var(--s3); font: 600 .875rem var(--font); color: var(--accent-strong); background: color-mix(in srgb, var(--action) 9%, transparent); border: 0; border-radius: 99px; cursor: pointer; }
 .sg-open:hover { background: color-mix(in srgb, var(--action) 17%, transparent); }
 .sg-standalone { margin-block: var(--s4); }
